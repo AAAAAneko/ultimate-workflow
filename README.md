@@ -1,48 +1,59 @@
 # WellMix · Ultimate Workflow
 
-[Open WellMix](https://aaaaaneko.github.io/ultimate-workflow/) · [中文说明](#中文使用说明) · [Classic Plate Planner](https://aaaaaneko.github.io/plate-planner/)
+[Open the workstation](https://aaaaaneko.github.io/ultimate-workflow/) · [中文使用说明](#中文使用说明) · [Classic Plate Planner](https://aaaaaneko.github.io/plate-planner/)
 
-Plan a plate, prepare seeding batches, and keep assay recipes together with their well assignments. WellMix runs in the browser on desktop and mobile. Use **English** in the header to switch languages.
+Plan a plate and build a run sheet for the wells you actually use. A workflow can contain just one operation. The site runs locally in your browser without an account, a server database or external JavaScript.
 
-## A plate from start to finish
+## Start with a plate
 
-1. **Layout** — Choose 6, 24, 48 or 96 wells. Name the experiment under **Project details**. Edit a condition, select wells by tapping, dragging a rectangle or choosing headers, then press **Fill selected**. Batch fill can repeat each group in order, skip occupied wells and exclude the outside edge.
-2. **Seeding** — Apply cells per well, initial suspension and final volume to a group or a selection. Mark cell-free blanks as **Medium only**. Enter the measured cell stock concentration corrected for counting dilution. Each batch has its own extra wells. Pool only if the medium and all seeding settings match.
-3. **Assays** — Select a subset, a condition or all assigned wells. Choose Calcein AM + DRAQ5, IF antibodies, Phalloidin, alamarBlue or dilution. Review volumes and stock inputs. In antibody mode designate a secondary-only control group if needed. The control is counted once for secondary and separate DAPI mixes and excluded from the primary mix. Choose **Add to experiment** and enter a time point. Repeat for further assays.
-4. **Record** — Export the current plate as a full CSV or save an editable JSON design. A saved mix is a snapshot. When the relevant layout or seeding changes, review flagged records and replace outdated mixes.
+1. Choose **6**, **24**, **48** or **96**. Set the project name and date under **Project details**. Edit the groups, select wells by tapping or dragging, and press **Fill selected**. Use row and column headers or **Batch fill** for repeats.
+2. Open **Workflow**. Click a tool to add a step, or drag it onto the list. Click a step to edit it. Drag steps to reorder them or use the arrows on a phone. Step order controls the calculations. Start times are labels.
+3. Choose **Assigned**, **By group** or **Pick wells** for each step. A group follows layout changes. A fixed set requires review after reassignment. Duplicate a step to make a new recipe, then select its destination wells. The copy starts without a destination to prevent accidental overlap.
+4. Open **Run sheet**. Select **English** or **Chinese** independently of the interface. The preview, copy, HTML, CSV and print actions use that language. Names, identifiers and notes remain as entered. A legacy Chinese snapshot needs to be recreated for an English table. The original stays in the design JSON.
 
-Each design holds one layout per plate format. Save a JSON copy before starting a new experiment. For several plates of the same format, use one file per plate. The five standalone calculators remain available without a layout. IF also supports separate final volumes independent of well counts.
+### Examples of different paths
 
-## Personal presets and storage
+| Experiment | Steps to add | How to assign wells |
+| --- | --- | --- |
+| Only seeding | Cell seeding | Choose one step or a suspension dose plus a separate top-up. Use a medium-only blank for cell-free wells. |
+| Only encapsulation | Encapsulation | Select the sample type and matrix. This can be the first and only step. |
+| Different treatments | Cell seeding, then transfection for one group and drug treatment for another | Set each treatment to its own wells. Untreated wells can stop at seeding. The sheet groups paths by well. |
+| Transfer after knockdown | Transfection on a source plate, then encapsulation on a destination plate | Finish the source step, change plate format, assign the new layout and choose the earlier step under **Cell source**. Enter recovery data separately. |
+| Readouts | Add just the assays needed | Each assay can cover its own subset. Secondary-only controls count toward secondary and separate DAPI volumes, never the primary mix. |
 
-A new browser profile starts with blank reagent concentrations and dilution ratios.
+A design stores one plate per format. Each plate has an independent layout and ordered workflow. Group definitions, project details and notes are shared. Returning to a format restores its state. Use separate JSON files for multiple independent plates of the same size. A source link records sample identity and includes the relevant upstream steps in the run sheet. It does not infer recovery yield or transfer liquid volumes.
 
-- With a preset JSON, open **My recipes → Personal presets → Import presets**. Select the file, verify the displayed values, then choose **Import into this browser**. The main **Import** button also accepts a preset file.
-- To make a preset, enter your own ratios in the calculators and choose **Personal presets → Export current ratios**. The preset covers the IF ratios, alamarBlue percentage, initial suspension dose and optional secondary storage locations. Stock counts and unconfirmed dye concentrations are excluded.
-- Import separately on each device or browser. Browser profiles on a shared workstation can expose data to other users. Clearing site data or ending a private session can remove local records. Download JSON backups.
-- Calculations run locally. The app has no account service, cloud sync, or analytics. The repository and the Pages site are public. Keep personal files, experiment designs and exports outside this repository. Review files before sharing them. Exported records can include reagent details and notes.
+## Calculation notes
 
-## Reading the volumes
+- Only assigned wells count. Each step has its own extra allowance and pipette minimum. For a cell suspension, stock volume in µL equals cells per well × batch wells × 1,000 ÷ measured cells/mL. Top-up volume equals final volume minus suspension dose.
+- Liquid volume follows the order of steps on each well. Medium and gel remain separate. If selected wells have different or unknown liquid volumes, split them or enter a measured starting volume for an addition. A question mark means no volume can be inferred.
+- **Drug treatment** supports full replacement and addition to existing drug-free medium. For an addition, fresh volume equals final minus existing volume. The fresh solution concentration is final concentration × final volume ÷ fresh volume. Use a separate step for each recipe.
+- **alamarBlue** distinguishes percentage relative to existing medium from percentage of final volume. **Dual stain** accounts for retained dye-free liquid. **IF antibodies** and **Phalloidin** keep DAPI separate. Use **Quick tools** for stand-alone calculations, including IF by final volume.
+- **DharmaFECT** and **LunaGel** offer editable manufacturer examples for 6 and 96 wells only. Click **Load example** to use them. A dose, cell count, exposure setting or stiffness is never inferred from a cell type. Other plate formats use manual inputs.
+- **Transfection** calculates a forward-transfection medium replacement. The two tube subtotals include their respective stocks. Both are subtracted from the final volume to determine the remaining complete medium. Set the actual reagent dose and duration yourself. The 24 h and 48 h buttons are shortcuts. The entered time is recorded without scheduling the next step.
+- **Encapsulation** distinguishes a pellet with no residual liquid, a single-cell suspension and preformed spheroids. Sample liquid displaces part of the final gel. Extra wells increase premix and overlay, while the spheroid count and carryover reflect actual wells. For LunaGel, the calculator splits the remaining volume by the entered ratio and shows the resulting ECM strength. Direct suspension and carryover are volume estimates. Target stiffness is a label in kPa. Crosslinking settings are separate notes.
+- **Collagen I and Matrigel** use lot-specific stock concentration, target concentration and an explicit volume for other components. The remaining diluent is the final gel volume minus sample liquid, ECM and other components. Verify material compatibility and gelation separately.
+- **Pipette settings** can show optional Sartorius Tacta single-channel dial suggestions. Confirm the model on the instrument. Δ is the dial setting minus the theoretical transfer. Calculations use unrounded inputs. Suitable dilution calculators show intermediates for small transfers. Transfection and matrix mixes flag low volumes for review without inventing a new diluent or formulation.
 
-- Batch size equals assigned experimental wells plus the extra wells entered for that batch. Extras do not occupy physical wells.
-- Stock volume in µL equals target cells per well × batch size × 1,000 ÷ measured cells/mL. The top-up equals final volume minus the first suspension dose.
-- Dilutions use C₁V₁ = C₂V₂ with compatible units. A 1:N ratio means one part of stock in N total parts. Use the stated intermediate aliquot and the adjusted diluent volume. Check solvent compatibility.
-- For alamarBlue, adding a percentage of the existing medium increases final volume. A percentage of the final mix includes the reagent within that final volume. Check the current medium volume at the time of the assay.
-- **Pipettes** optionally displays the nearest settings for four Sartorius Tacta single-channel ranges. Check the actual model and calibration before use. The minimum transfer field controls intermediate dilutions. Δ shows setting minus target. Rounding each transfer independently can change volume and concentration. The original calculation remains unrounded. See [Sartorius Tacta manual, table 2](https://www.sartorius.com/download/15526/man-tacta-llh6000-e-data.pdf#page=17).
+### Reference material
+
+Manufacturer examples were transcribed from the Dharmacon *DharmaFECT siRNA transfection protocol*, Table 1, and the Gelomics *LunaGel Bovine Bone Gelatin, High Stiffness* data sheet, SKU0009, revision 1, page 2. For instrument increments see [Sartorius Tacta manual, Table 2](https://www.sartorius.com/download/15526/man-tacta-llh6000-e-data.pdf#page=17). Review your own product instructions and validated lab settings before use.
+
+## Save, transfer and share
+
+- **HTML** includes a color plate map, well paths, preparation tables and warnings. Open the file offline or print it to PDF. **CSV** is a sectioned record for spreadsheets. Incomplete steps are labeled. **JSON** restores the full editable design, all plate formats and entered values via **Import**.
+- **My recipes → Personal presets → Import presets** accepts a private `WellMix-Presets-1` JSON file. Review values and choose **Import into this browser**. New matching steps use those values. **Reapply presets** updates an existing step. Presets hold supported IF ratios, alamarBlue percentage, suspension dose and optional secondary locations. They do not include personal transfection or matrix protocols. To reuse an entire custom workflow, export the design JSON.
+- This GitHub Pages site and repository are public. Personal settings and designs stay in browser storage. Other users of the same browser profile and scripts on the same web origin can access that storage. Private browsing or clearing site data may remove it. Back up locally and review exports before sharing. Keep private presets, designs and source PDFs out of the repository.
 
 ## 中文使用说明
 
-1. **布局**　选板型，填写项目信息，编辑实验条件。点选、拖选或点击行列标后，点「填入选中孔」。批量填充可以按行或按列排重复孔，跳过已有孔或外圈。
-2. **接种与补液**　按组或选区填写每孔细胞数、首次悬液量和终体积。只有培养基的空白孔单独勾选。填写本次校正后的细胞原液浓度，检查每批预留量。只有培养基和接种参数都一致时才合并。
-3. **染色与检测**　选择孔位和计算模块。确认实验时的体积、浓度及移液下限后，点「加入实验」并填写时间点。DAPI 单独配制。仅二抗对照不计入一抗。可为同一张板多次添加配方。
-4. **实验清单**　CSV 用于留档，JSON 用于继续编辑或换设备。更改布局和接种设置后，请检查带提示的旧配方。旧版 Plate Planner 的设计 JSON 也可以从「导入」载入。
+1. 在「孔板布局」选 6 孔或 96 孔，编辑条件并点选或拖选孔位，点击「填入选中孔」。每种板型单独保留布局与流程，共用条件名称和项目信息。
+2. 在「编排步骤」只添加本次要做的操作。可以只接种、只包埋，或为不同组分别安排转染、药物处理和检测。按组选择会跟随布局重算。点「复制步骤」后重新选组，适合设置不同的处理时长、剂量或目标刚度。电脑可以拖动排序，手机可用上下箭头。
+3. 在 6 孔和 96 孔的转染或 LunaGel 步骤里，点击「载入示例」才会填入厂家参考值，之后均可编辑。时长可选 24 h、48 h 或手填。包埋按细胞沉淀、单细胞悬液、球体分别计算。目标刚度与交联记录分开填写。Collagen I 与 Matrigel 只按输入的批次浓度和体积核算。
+4. 如需在 KD 后转板，先填写来源板上的转染步骤，再切换板型、布板，在接种或包埋步骤的「细胞来源」中选前面的步骤。回收后重新计数，原孔液量不会带到新板。清单会附上关联的上游步骤。
+5. 「实验清单」可选中文或英文，支持复制、下载 HTML 和 CSV、打印或另存 PDF。手填内容保留原文。需要日后修改时，导出「可编辑 JSON」。同一板型的多个独立实验需分别保存。
+6. 「我的配方 → 个人预设 → 导入个人预设」选择自己的 JSON，核对后点击「导入到此浏览器」。新步骤会自动使用对应预设，已建步骤可点「重填个人预设」。同一台电脑的不同浏览器和手机需要分别导入。公开仓库请勿上传个人文件。
 
-**个人预设**　打开「我的配方 → 个人预设 → 导入个人预设」，选择自己的 JSON，核对参数后点「导入到此浏览器」。每个浏览器配置需要分别导入。预设、实验设计和配方保存在本机。请勿把个人文件提交到公开仓库。共用电脑时注意其他人可能看到同一浏览器里的记录。
+## Hosting
 
-**移液枪**　先核对枪身型号。可在「移液枪」开启 Tacta 单道读数参考。步进代表最小设置间隔，实际移液准确度受仪器和校准影响。Δ 表示读数减理论值，配液计算保留原始精度。
-
-## Running or publishing
-
-The self-contained `index.html` needs no build step. Open it locally, or serve this directory with `python3 -m http.server 8000` and visit `http://localhost:8000/`. For GitHub Pages, publish the root of `main`. Keep private presets out of Git.
-
-Integrated with [Plate Planner by Aneko](https://github.com/AAAAAneko/plate-planner). The original project remains independent.
+The self-contained `index.html` requires no build step. Open it locally or serve the directory with `python3 -m http.server 8000`. GitHub Pages serves the root of `main`. The original [Plate Planner by Aneko](https://github.com/AAAAAneko/plate-planner) remains independent.
