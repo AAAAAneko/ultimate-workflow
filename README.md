@@ -23,6 +23,20 @@ Plan a plate and build a run sheet for the wells you actually use. A workflow ca
 
 A design stores one plate per format. Each plate has an independent layout and ordered workflow. Group definitions, project details and notes are shared. Returning to a format restores its state. Use separate JSON files for multiple independent plates of the same size. A source link records sample identity and includes the relevant upstream steps in the run sheet. It does not infer recovery yield or transfer liquid volumes.
 
+## Selection, timing and staining
+
+- Drag from an unselected well to add a rectangle. Start on a selected well to remove a rectangle. This changes the selection only. It preserves the assigned groups. The same gesture works in **Pick wells** for assigned wells. On touchscreens use the normal plate view for dragging. Zoomed view uses touch for panning.
+- **alamarBlue → Incubation time** is optional. Enter a duration in hours or minutes. Changing the unit converts the value. It appears on the run sheet and in quick calculations without changing the mix or scheduling later steps.
+- **IF / Phalloidin → Staining panel** supports antibodies, Phalloidin or both. Choose both for the same sample wells and time point. Primary antibodies, secondaries, Phalloidin and DAPI each have their own preparation table. DAPI is counted once. Secondary-only controls contribute to secondary and DAPI totals only. Add separate steps for different wells or times.
+
+## Reopening designs across versions
+
+Save **Run sheet → Design JSON** before changing devices or updating a local copy. Use **Import** to reopen the design. Keep an original backup. Download the reagent library and personal presets separately for reuse. HTML, CSV and PDF are reports for reading.
+
+New designs use `WellMix-Design` schema 2. This release reads the previous unversioned format. It preserves separate staining steps and leaves previously missing incubation times blank. Unsupported versions and step types stop the import before replacing the current experiment.
+
+For contributors adding a new antibody or assay, keep existing IDs stable. Give new optional fields safe defaults. For structural changes, increment the schema and add a migration. Test old designs by importing, exporting and reopening them. Compare well assignments, recipe references and preparation totals.
+
 ## Samples and the reagent library
 
 Choose **Sample and medium** for the current plate. Record the cell line and passage number, then select or create a medium. Plate formats keep separate sample metadata.
@@ -63,6 +77,18 @@ Manufacturer examples were transcribed from the Dharmacon *DharmaFECT siRNA tran
 4. 如需在 KD 后转板，先填写来源板上的转染步骤，再切换板型、布板，在接种或包埋步骤的「细胞来源」中选前面的步骤。回收后重新计数，原孔液量不会带到新板。清单会附上关联的上游步骤。
 5. 「实验清单」可选中文或英文，支持复制、下载 HTML 和 CSV、打印或另存 PDF。手填内容保留原文。需要日后修改时，导出「可编辑 JSON」。同一板型的多个独立实验需分别保存。
 6. 「我的配方 → 个人预设 → 导入个人预设」选择自己的 JSON，核对后点击「导入到此浏览器」。新步骤会自动使用对应预设，已建步骤可点「重填个人预设」。同一台电脑的不同浏览器和手机需要分别导入。公开仓库请勿上传个人文件。
+
+### 孔位、孵育时长与染色组合
+
+- 从未选中的孔开始拖动，矩形区域会加入选区。从已选孔开始拖动，矩形区域会移出选区。已填的实验条件保留。编排步骤中手选已填孔时也适用。手机在普通视图下拖选，放大视图下滑动可平移孔板。
+- 在 alamarBlue 的「孵育时长」填写小时或分钟。切换单位会换算数值。该项可留空，填写后会显示在清单及快捷计算结果里，不改变配液量或后续步骤的时间。
+- 在「IF / Phalloidin → 染色组合」选择 IF 抗体、Phalloidin 或两者联合。相同实验孔、同一时间点可选联合模式。一抗、二抗、Phalloidin 和 DAPI 各自配制，DAPI 只计算一次。仅二抗对照孔只计入二抗和 DAPI 的体积。孔位或时间点不同时分别添加步骤。
+
+### 跨版本继续编辑
+
+需要继续编辑时，保存「实验清单 → 可编辑 JSON」，之后用「导入」打开，保留一份原文件。换设备时另行导出试剂库和个人预设。HTML、CSV 和 PDF 用于查阅。
+
+新版设计文件使用 `WellMix-Design` 格式，版本号为 2。上一版没有版本号的设计可直接导入，原有 IF 与 Phalloidin 步骤仍然分开，旧记录的孵育时长保持空白。遇到无法识别的新版本或步骤时，网站会在替换当前实验前停止导入。
 
 ### 样本信息与试剂库
 
