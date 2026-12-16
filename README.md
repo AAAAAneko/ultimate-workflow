@@ -23,6 +23,16 @@ Plan a plate and build a run sheet for the wells you actually use. A workflow ca
 
 A design stores one plate per format. Each plate has an independent layout and ordered workflow. Group definitions, project details and notes are shared. Returning to a format restores its state. Use separate JSON files for multiple independent plates of the same size. A source link records sample identity and includes the relevant upstream steps in the run sheet. It does not infer recovery yield or transfer liquid volumes.
 
+## Samples and the reagent library
+
+Choose **Sample and medium** for the current plate. Record the cell line and passage number, then select or create a medium. Plate formats keep separate sample metadata.
+
+- **Reagent library → New recipe** stores a medium, blocking buffer, wash buffer or other buffer. Enter a descriptive name, a multiline ingredient list with concentrations and amounts, and optional final volume, lot and notes. Search by name or lot.
+- A step can point to a different medium, for example after a medium change. Attach blocking and wash buffers separately in **IF antibodies** or **Phalloidin**. A recipe link records identity only and does not change any numerical inputs.
+- Click a linked name to inspect its recipe. **Save as new revision** preserves old references. Select the new version explicitly in experiments that use it.
+- Run sheets display only the name and revision. HTML links open the corresponding item on the published site in a browser containing that library. No formula is embedded in the link. Printed records and CSV keep the labels. For offline use, rely on the stored name and revision.
+- **Export library** creates a separate private JSON with complete recipes. On another device, use **Reagent library → Import library** and import the experiment design separately. A design backup contains linked IDs and titles, without library ingredients. Importing an identical revision is safe. A conflicting revision is rejected.
+
 ## Calculation notes
 
 - Only assigned wells count. Each step has its own extra allowance and pipette minimum. For a cell suspension, stock volume in µL equals cells per well × batch wells × 1,000 ÷ measured cells/mL. Top-up volume equals final volume minus suspension dose.
@@ -53,6 +63,12 @@ Manufacturer examples were transcribed from the Dharmacon *DharmaFECT siRNA tran
 4. 如需在 KD 后转板，先填写来源板上的转染步骤，再切换板型、布板，在接种或包埋步骤的「细胞来源」中选前面的步骤。回收后重新计数，原孔液量不会带到新板。清单会附上关联的上游步骤。
 5. 「实验清单」可选中文或英文，支持复制、下载 HTML 和 CSV、打印或另存 PDF。手填内容保留原文。需要日后修改时，导出「可编辑 JSON」。同一板型的多个独立实验需分别保存。
 6. 「我的配方 → 个人预设 → 导入个人预设」选择自己的 JSON，核对后点击「导入到此浏览器」。新步骤会自动使用对应预设，已建步骤可点「重填个人预设」。同一台电脑的不同浏览器和手机需要分别导入。公开仓库请勿上传个人文件。
+
+### 样本信息与试剂库
+
+在「样本与培养基」记录当前板型的细胞系、传代数和默认培养基。接种、换液或其他相关步骤可以单独选择不同培养基。进入「试剂库 → 新建配方」，可按培养基、封闭液、洗液和其他缓冲液分类记录配方、批号与备注。IF 抗体和 Phalloidin 步骤可分别选择封闭液与洗液。
+
+清单只显示配方名称和版本号。点击名称可查看本机的详细配方。修改时使用「另存为新版」，历史记录依旧指向旧版。HTML 中的配方链接会打开本站，需要在同一浏览器中保有对应试剂库。换设备请分别导入试剂库和实验设计。试剂库 JSON 含完整配方，分享前请检查文件。
 
 ## Hosting
 
