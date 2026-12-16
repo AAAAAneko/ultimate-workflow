@@ -725,6 +725,23 @@ body[data-mode=plan] .tabs{display:none}
  .wf-print,.wf-print #workspace,.wf-print #planner,.wf-print #planner .wf-report{background:white;display:block;padding:0!important;margin:0!important;border:none;box-shadow:none;width:100%;max-width:none;overflow:visible;min-height:0}
 }
 
+
+.wm-strip,.wm-links,.wm-picker>div{display:flex;align-items:center;flex-wrap:wrap;gap:7px 16px}
+.wm-strip{grid-column:1/-1;background:#fff;border:1px solid #dbe7ec;padding:8px 16px;border-radius:12px}
+.wm-links{font-size:.9rem;color:#436073;min-width:0;overflow-wrap:anywhere}
+.wm-links a{color:#00756a;font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.wm-picker>label{display:grid;gap:5px;min-width:0}
+.wm-picker select{min-width:0;max-width:100%;height:45px;width:100%;border:1px solid #cad9de;border-radius:9px;background:#fff;color:#183347;padding:8px 9px;font-weight:450;font-size:1rem}
+.wm-notes{white-space:pre-wrap}
+#wmList{max-height:34vh;overflow:auto}
+#wmList button{display:flex;align-items:center;justify-content:space-between;width:100%;text-align:left;border-top:1px solid var(--line);padding:12px 6px;overflow-wrap:anywhere}
+#wmList small{display:block;color:#577183;margin-top:3px}
+#wmList button:hover{background:#f0f8f7}
+#wmEdit label,#wmSample label{margin:0}
+#wmEdit textarea[name=formula]{min-height:140px}
+#wmEdit textarea[name=notes]{min-height:65px}
+@media(max-width:650px){.wm-strip{padding:7px 10px;gap:5px 8px}.wm-strip .wm-links,.wm-strip>.wf-muted{order:4;flex-basis:100%;margin-bottom:4px}.wm-picker{grid-column:1/-1}.wm-strip button{font-size:.85rem}.wm-links{font-size:.84rem}.wm-strip .pbtn{padding:6px 8px}}
+
 </style>
 </head>
 <body>
@@ -1586,6 +1603,10 @@ function validateFlow(s,raw){
      return {name:str(l.name,140),when:str(l.when,100),wells:l.wells,stamp:str(l.stamp,500000),rows:l.rows.map(row=>row.map(x=>typeof x==='number'&&Number.isFinite(x)?x:str(x,100000)))}
    })
    const flow=s.flow[n]={cfg,seed,logs,pool:d.pool===true}
+   if(d.sample!=null){
+     const a=d.sample
+     flow.sample={cell:str(a.cell??'',120),passage:str(a.passage??'',120),mediaID:str(a.mediaID??'',90),mediaLabel:str(a.mediaLabel??'',180)}
+   }
    if(d.steps!=null){
      if(!Array.isArray(d.steps)||d.steps.length>250)bad()
      const used=new Set(),allowed=ids(n)
@@ -1870,6 +1891,161 @@ return renderPlateCanvas()
 }
 
 return {ink, plot};
+})();
+
+// library.mjs
+const wm_library = (() => {
+const {icon,esc} = wm_ui;
+const {today} = wm_layout;
+const types={medium:['培养基','Medium'],block:['封闭液','Blocking buffer'],wash:['洗液','Wash buffer'],buffer:['其他缓冲液','Other buffer']}
+const keyFor=k=>k==='medium'?'media':k
+const validID=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{8,90}$/.test(v)
+const uid=()=>crypto.randomUUID?.()||Array.from(crypto.getRandomValues(new Uint32Array(4)),z=>z.toString(36)).join('-')
+function validateLibrary(obj){
+ if(obj?.format!=='WellMix-Library-1'||!Array.isArray(obj.entries)||obj.entries.length>2000)throw Error('library')
+ const seen=new Set()
+ return obj.entries.map(a=>{
+   if(!validID(a.id)||!validID(a.family)||seen.has(a.id)||!Number.isSafeInteger(a.ver)||a.ver<1||!Object.hasOwn(types,a.kind))throw Error('record')
+   seen.add(a.id)
+   const e={id:a.id,family:a.family,ver:a.ver,kind:a.kind}
+   for(const [k,max] of Object.entries({name:120,amount:80,formula:12000,lot:150,notes:4000,date:16})){
+     if(typeof a[k]!=='string'||a[k].length>max)throw Error('field')
+     e[k]=a[k]
+   }
+   if(!e.name.trim()||!e.formula.trim())throw Error('empty')
+   return e
+ })
+}
+function combineLibrary(saved,other){
+ const result=[...saved]
+ for(const e of other){
+   const match=result.find(i=>i.id===e.id)
+   if(match){if(JSON.stringify(match)!==JSON.stringify(e))throw Error('conflict');continue}
+   if(result.some(i=>i.family===e.family&&(i.ver===e.ver||i.kind!==e.kind)))throw Error('versions')
+   result.push(e)
+ }
+ return validateLibrary({format:'WellMix-Library-1',entries:result})
+}
+function libraryTitle(e){return e.name+' · v'+e.ver}
+function bindRecipe(obj,k,entry){
+ obj[k+'ID']=entry?.id||''
+ obj[k+'Label']=entry?libraryTitle(entry):''
+ if(k==='media'&&entry&&'medium' in obj)obj.medium=''
+}
+function sampleOf(s){return s.flow[s.plateType]?.sample||{}}
+function linksFor(s,x,t){
+ const a=x?x.d:sampleOf(s)
+ const pairs=[]
+ const add=(k,name)=>{if(a[k+'Label'])pairs.push([name,a[k+'Label'],a[k+'ID']])}
+ if(!x){
+   if(a.cell)pairs.push([t('细胞系','Cell line'),a.cell])
+   if(a.passage)pairs.push([t('传代数','Passage'),a.passage])
+   add('media',t('培养基','Medium'))
+ }else{
+   if(['seed','ecm','drug','tx','media','blue'].includes(x.type))add('media',t('本步培养基','Step medium'))
+   if(['if','ph'].includes(x.type)){add('block',t('封闭液','Blocking buffer'));add('wash',t('洗液','Wash buffer'))}
+ }
+ return pairs
+}
+function recipeLinks(s,x,t){
+ const items=linksFor(s,x,t)
+ if(!items.length)return ''
+ return `<div class="wm-links">${items.map(([label,value,id])=>`<span>${label}　${validID(id)?`<a data-recipe="${id}" href="https://aaaaaneko.github.io/ultimate-workflow/#recipe-${id}" target="_blank" rel="noopener noreferrer">${esc(value)}</a>`:'<b>'+esc(value)+'</b>'}</span>`).join('')}</div>`
+}
+function recipePicker(entries,k,obj,t,empty,plate=false){
+ const key=keyFor(k),id=obj[key+'ID'],name=t(...types[k])
+ const choices=entries.filter(e=>e.kind===k||k!=='medium'&&e.kind==='buffer').sort((a,b)=>b.date.localeCompare(a.date)||b.ver-a.ver)
+ const missing=id&&!choices.some(e=>e.id===id)
+ return `<div class="wf-field wm-picker"><label>${name}<select aria-label="${name}" ${plate?'id="wmSelect"':`data-f="lib-${key}"`}>
+ <option value="">${esc(empty)}</option>${missing?`<option selected value="${esc(id)}">${esc(obj[key+'Label'])} · ${t('本机缺失','Unavailable locally')}</option>`:''}
+ ${choices.map(e=>`<option value="${e.id}" ${id===e.id?'selected':''}>${esc(libraryTitle(e))}</option>`).join('')}</select></label>
+ ${plate?'':`<div>${id?`<button type="button" class="textBtn" data-recipe="${esc(id)}">${t('配方详情','Details')}</button>`:''}<button type="button" class="textBtn" data-create-recipe="${k}">+ ${t('新配方','New recipe')}</button></div>`}</div>`
+}
+function makeLibrary({get,set,dialog,modal,notify,t,download,redraw}){
+ const pack=entries=>({format:'WellMix-Library-1',entries})
+ const read=()=>validateLibrary(pack(get('reagentLibrary',[])))
+ const persist=entries=>{
+   try{
+     const parsed=validateLibrary(pack(entries))
+     if(!set('reagentLibrary',parsed))throw Error('space')
+     return true
+   }catch{notify(t('无法保存，请检查存储空间并备份。','Could not save. Check browser storage and back up.'));return false}
+ }
+ const button=(text,id,cls='pbtn')=>`<button type="button" class="${cls}" id="${id}">${text}</button>`
+ const at=id=>modal.querySelector('#'+id)
+ const errorView=()=>dialog(t('找不到配方','Recipe unavailable'),`<p>${t('本机没有这个版本。请从原浏览器导出试剂库，在本机导入。','This revision is missing here. Import the library backup from the original browser.')}</p>${button(t('打开试剂库','Open library'),'wmOpen','primary')}`)
+ function show(id,back){
+   const e=read().find(a=>a.id===id)
+   if(!e){errorView();at('wmOpen').onclick=()=>browse();return}
+   dialog(esc(libraryTitle(e)),`<div class="p-stack">
+    <div class="wf-kicker">${t(...types[e.kind])}　 /　 ${esc(e.date)}</div>
+    ${e.amount?`<div>${t('终体积','Final volume')} · ${esc(e.amount)}</div>`:''}${e.lot?`<div>${t('批号','Lot')} · ${esc(e.lot)}</div>`:''}
+    <b>${t('组分与用量','Ingredients and amounts')}</b><div class="wf-notes">${esc(e.formula)}</div>
+    ${e.notes?`<b>${t('备注','Notes')}</b><div class="wm-notes">${esc(e.notes)}</div>`:''}
+    <p>${t('另存新版不会更改已关联的记录。','A new revision leaves existing records unchanged.')}</p>
+    ${button(t('另存为新版','Save as new revision'),'wmRev','primary')}${button(t('查看试剂库','View library'),'wmBack')}</div>`)
+   at('wmRev').onclick=()=>edit(e.kind,e)
+   at('wmBack').onclick=back||(()=>browse(e.kind))
+ }
+ function edit(kind='medium',old=null,callback=null){
+   const f=(key,label,max,area=false,req=false)=>`<label class="wf-field">${label}${area?`<textarea name="${key}" maxlength="${max}" ${req?'required':''}>${esc(old?.[key])}</textarea>`:`<div class="wf-box"><input type="text" name="${key}" maxlength="${max}" value="${esc(old?.[key])}" ${req?'required':''}></div>`}</label>`
+   dialog(old?t('另存新版','New revision'):t('新建配方','New recipe'),`<form class="p-stack" id="wmEdit">
+   <label class="wf-field">${t('分类','Category')}<select name="kind" ${old||callback?'disabled':''}>${Object.keys(types).map(k=>`<option value="${k}" ${kind===k?'selected':''}>${t(...types[k])}</option>`).join('')}</select></label>
+   ${f('name',t('名称（清单中显示）','Name shown on run sheet'),120,false,true)}
+   ${f('amount',t('终体积与单位（可选）','Final volume with units (optional)'),80)}
+   ${f('formula',t('配方 · 每行填写一种组分、浓度和用量','Recipe · one ingredient, concentration and amount per line'),12000,true,true)}
+   ${f('lot',t('批号（可选）','Lot (optional)'),150)}
+   ${f('notes',t('配制与保存备注（可选）','Preparation and storage notes (optional)'),4000,true)}
+   <p>${t('配方详情只保存在此浏览器的试剂库中。','Details stay in this browser’s library.')}</p>
+   <button class="primary" type="submit">${callback?t('保存并关联','Save and link'):t('保存配方','Save recipe')}</button></form>`)
+   const form=at('wmEdit')
+   form.onsubmit=ev=>{
+     ev.preventDefault()
+     const value=k=>form.elements.namedItem(k).value.trim(),entries=read()
+     if(!value('name')||!value('formula'))return notify(t('请填写名称和配方。','Enter a name and recipe.'))
+     const family=old?.family||uid(),ver=1+Math.max(0,...entries.filter(a=>a.family===family).map(a=>a.ver))
+     const e={id:uid(),family,ver,kind:value('kind'),name:value('name'),formula:value('formula'),amount:value('amount'),lot:value('lot'),notes:value('notes'),date:today()}
+     if(!persist([...entries,e]))return
+     modal.close()
+     if(callback)callback(e)
+     else{redraw();show(e.id)}
+   }
+ }
+ function browse(filter=''){
+   const entries=read()
+   dialog(t('试剂库','Reagent library'),`<div class="p-stack">
+   <p>${t('仅本机 · 实验清单只显示配方名与版本，点名称查看详情。','Local only. Click a name on the run sheet to view the linked revision.')}</p>
+   ${button(icon('plus',17)+t('新建配方','New recipe'),'wmNew','primary')}
+   <div class="wf-box"><input type="search" aria-label="${t('搜索配方','Search recipes')}" id="wmSearch" placeholder="${t('搜索名称或批号','Search name or lot')}"></div>
+   <select id="wmType" aria-label="${t('分类','Category')}"><option value="">${t('全部分类','All categories')}</option>${Object.keys(types).map(k=>`<option value="${k}" ${filter===k?'selected':''}>${t(...types[k])}</option>`).join('')}</select>
+   <div id="wmList"></div>
+   <div class="wf-groups">${button(t('导出试剂库','Export library'),'wmExport')}${button(t('导入试剂库','Import library'),'wmImport')}</div><input type="file" accept=".json,application/json" hidden id="wmFile">
+   <p>${t('试剂库 JSON 含完整配方。换设备时，请将它与实验设计 JSON 分别导入。','Library JSON contains complete recipes. On another device, import it separately from the design JSON.')}</p></div>`)
+   function draw(){
+     const k=at('wmType').value,q=at('wmSearch').value.toLowerCase().trim()
+     const shown=entries.filter(e=>(!k||e.kind===k)&&(e.name+' '+e.lot).toLowerCase().includes(q)).reverse()
+     at('wmList').innerHTML=shown.map(e=>`<button type="button" data-id="${e.id}"><span><b>${esc(libraryTitle(e))}</b><small>${t(...types[e.kind])} · ${esc(e.date)} ${esc(e.lot)}</small></span>›</button>`).join('')||`<p>${t('没有符合的配方。','No matching recipes.')}</p>`
+   }
+   at('wmSearch').oninput=draw;at('wmType').onchange=draw;draw()
+   at('wmList').onclick=e=>{const id=e.target.closest('button')?.dataset.id;if(id){const k=at('wmType').value;show(id,()=>browse(k))}}
+   at('wmNew').onclick=()=>edit(at('wmType').value||'medium')
+   at('wmExport').disabled=!entries.length
+   at('wmExport').onclick=()=>download(new Blob([JSON.stringify(pack(read()),null,2)],{type:'application/json'}),'WellMix-library-'+today()+'.json')
+   at('wmImport').onclick=()=>at('wmFile').click()
+   at('wmFile').onchange=async ev=>{
+     const file=ev.target.files[0];if(!file)return
+     try{
+       if(file.size>15e6)throw Error('size')
+       const other=validateLibrary(JSON.parse(await file.text()))
+       const merged=combineLibrary(read(),other)
+       if(persist(merged)){redraw();browse();notify(t('已合并试剂库','Libraries merged'))}
+     }catch{dialog(t('未导入','Import skipped'),`<p>${t('文件无效或存在冲突版本。原试剂库未改动。','Invalid backup or conflicting revisions. The existing library is unchanged.')}</p>`)}
+   }
+ }
+ return {read,edit,browse,show}
+}
+
+return {validateLibrary, combineLibrary, libraryTitle, bindRecipe, sampleOf, linksFor, recipeLinks, recipePicker, makeLibrary};
 })();
 
 // work.mjs
@@ -2194,6 +2370,7 @@ return {titles, dhRef, lunaRef, stepName, makeStep, pipeline, reference, scopeFo
 
 // record.mjs
 const wm_record = (() => {
+const {linksFor,recipeLinks} = wm_library;
 const {axes,shapes,ranges,label,current,groupWells} = wm_layout;
 const {esc,vol} = wm_ui;
 const {ink} = wm_plot;
@@ -2221,7 +2398,7 @@ function description(s,r,t){
 }
 function stepRows(s,r,t){
  const {x}=r
- return [[String(r.i+1).padStart(2,'0'),r.title,t(...titles[x.type]),x.when,...(x.note?[x.note]:[])],...description(s,r,t).map(u=>[u]),...(r.error?[[t('未完成','Incomplete'),r.error]]:[]),...r.warnings.map(w=>[t('复核','Review'),w]),...r.rows]
+ return [[String(r.i+1).padStart(2,'0'),r.title,t(...titles[x.type]),x.when,...(x.note?[x.note]:[])],...linksFor(s,x,t).map(a=>a.slice(0,2)),...description(s,r,t).map(u=>[u]),...(r.error?[[t('未完成','Incomplete'),r.error]]:[]),...r.warnings.map(w=>[t('复核','Review'),w]),...r.rows]
 }
 function linked(s,list,t,dial){
  const found=new Map(),done=new Set(),cache=new Map([[s.plateType,list]])
@@ -2243,7 +2420,7 @@ function linked(s,list,t,dial){
 }
 function flowCSV(s,t,dial){
  const list=runWorkflow(s,t,dial)
- return [['WellMix',s.projectName,s.experimentDate,s.plateType+'-well',s.globalNotes],[t('步骤数','Steps'),list.length,t('未完成','Incomplete'),list.filter(r=>r.error).length],[],[t('分组','Group'),t('条件','Condition'),t('处理','Treatment'),t('时间点','Time'),t('孔位','Wells'),t('备注','Notes')],...s.conditions.flatMap((g,i)=>{const w=groupWells(s,g.id);return w.length?[[i+1,g.name,g.treatment,g.timePoint,ranges(w),g.note]]:[]}),...linked(s,list,t,dial).flatMap(([n,rows])=>[[],[t('来源板','Source plate'),n+'-well'],...rows.flatMap(r=>[[],...stepRows({...s,plateType:n},r,t)])]),[],[t('当前板','Current plate'),s.plateType+'-well'],...list.flatMap(r=>[[],...stepRows(s,r,t)])]
+ return [['WellMix',s.projectName,s.experimentDate,s.plateType+'-well',s.globalNotes],...linksFor(s,null,t).map(a=>a.slice(0,2)),[t('步骤数','Steps'),list.length,t('未完成','Incomplete'),list.filter(r=>r.error).length],[],[t('分组','Group'),t('条件','Condition'),t('处理','Treatment'),t('时间点','Time'),t('孔位','Wells'),t('备注','Notes')],...s.conditions.flatMap((g,i)=>{const w=groupWells(s,g.id);return w.length?[[i+1,g.name,g.treatment,g.timePoint,ranges(w),g.note]]:[]}),...linked(s,list,t,dial).flatMap(([n,rows])=>[[],[t('来源板','Source plate'),n+'-well'],...linksFor({...s,plateType:n},null,t).map(a=>a.slice(0,2)),...rows.flatMap(r=>[[],...stepRows({...s,plateType:n},r,t)])]),[],[t('当前板','Current plate'),s.plateType+'-well'],...list.flatMap(r=>[[],...stepRows(s,r,t)])]
 }
 function diagram(s,t){
  const w=shapes[s.plateType][1]
@@ -2269,20 +2446,22 @@ function reportBody(s,t,dial){
  return `<article class="wf-paper"><div class="wf-over">WELLMIX　 /　 ${s.plateType}-WELL　 /　 ${esc(s.experimentDate)}</div>
  <h2>${esc(s.projectName||t('实验清单','Experiment run sheet'))}</h2>
  <p>${groupWells(s).length} / ${s.plateType} ${t('孔已填','assigned')}　·　${list.length} ${t('步',list.length===1?'step':'steps')}　·　${t('移液枪参考','Device guide')} ${dial?'Tacta':t('关闭','off')}</p>
+ ${recipeLinks(s,null,t)}
  ${s.globalNotes?'<p class="wf-notes">'+esc(s.globalNotes)+'</p>':''}
  ${diagram(s,t)}${routes(s,list,t)}
  ${!list.length||missing||flags?`<div class="wf-alert">${list.length?t(`草稿 · ${missing} 步未完成，${flags} 步有提示。请先核对。`,`Draft · ${missing} incomplete, ${flags} flagged for review.`):t('尚未添加步骤。','No steps yet.')}</div>`:''}
  <p class="wf-muted">${t('按编号执行。时间点为手填标签。问号代表液量未知，预留只用于配液。','Follow the numbered order. Time labels are manual. A question mark indicates unknown volume. Extras are for preparation only.')}</p>
- ${links.map(([n,rows])=>`<section class="wf-source"><h3>${t('来源板','Source plate')} · ${n}-well</h3>${rows.map(r=>`<section class="wf-page"><div class="wf-over">${n}-WELL　 /　 STEP ${r.i+1}</div><h3>${esc(r.title)} ${esc(r.x.when)}</h3><div class="wf-desc">${description({...s,plateType:n},r,t).map(u=>'<div>'+esc(u)+'</div>').join('')}</div><p class="wf-notes">${esc(r.x.note)}</p>${resultsBlock(r,t)}</section>`).join('')}</section>`).join('')}
+ ${links.map(([n,rows])=>`<section class="wf-source"><h3>${t('来源板','Source plate')} · ${n}-well</h3>${recipeLinks({...s,plateType:n},null,t)}${rows.map(r=>`<section class="wf-page"><div class="wf-over">${n}-WELL　 /　 STEP ${r.i+1}</div><h3>${esc(r.title)} ${esc(r.x.when)}</h3>${recipeLinks(s,r.x,t)}<div class="wf-desc">${description({...s,plateType:n},r,t).map(u=>'<div>'+esc(u)+'</div>').join('')}</div><p class="wf-notes">${esc(r.x.note)}</p>${resultsBlock(r,t)}</section>`).join('')}</section>`).join('')}
  ${links.length?'<h3>'+t('当前板','Current plate')+' · '+s.plateType+'-well</h3>':''}
  <div class="wf-route">${list.map(r=>`<a href="#ws-${r.i}">${r.i+1}　${esc(r.title)}${r.x.when?' · '+esc(r.x.when):''}${r.error?' *':''}</a>`).join('')}</div>
  ${list.map(r=>`<section class="wf-page" id="ws-${r.i}"><div class="wf-over">STEP ${String(r.i+1).padStart(2,'0')}　 /　 ${t(...titles[r.x.type])}</div>
  <h3>${esc(r.title)} ${r.x.when?' · '+esc(r.x.when):''}</h3>
- <div class="wf-desc">${description(s,r,t).map(w=>'<div>'+esc(w)+'</div>').join('')}</div>
+ ${recipeLinks(s,r.x,t)}<div class="wf-desc">${description(s,r,t).map(w=>'<div>'+esc(w)+'</div>').join('')}</div>
  ${r.x.note?'<p class="wf-notes">'+esc(r.x.note)+'</p>':''}${resultsBlock(r,t)}</section>`).join('')}
  </article>`
 }
-const reportCSS=`.wf-paper{color:#193649;line-height:1.55;font:normal 15px/1.59 system-ui,sans-serif;overflow-wrap:anywhere}
+const reportCSS=`.wf-paper .wm-links{display:flex;flex-wrap:wrap;gap:8px 20px;background:#f0f7f7;padding:10px 12px;margin:10px 0;font-size:.93em}.wf-paper .wm-links a{color:#006c63;text-decoration:underline;text-underline-offset:3px;font-weight:600}
+.wf-paper{color:#193649;line-height:1.55;font:normal 15px/1.59 system-ui,sans-serif;overflow-wrap:anywhere}
 .wf-paper .wf-over{font-size:12px;letter-spacing:1.8px;color:#06766e;font-weight:700}
 .wf-paper h2,.wf-paper h3{font-size:23px;line-height:1.35;margin:8px 0 12px;height:auto;display:block;border:0}
 .wf-paper h3{font-size:20px}.wf-paper h4{margin:14px 0 6px}
@@ -2309,6 +2488,7 @@ return {description, stepRows, flowCSV, resultsBlock, routes, reportBody, report
 
 // builder.mjs
 const wm_builder = (() => {
+const {recipePicker,sampleOf,bindRecipe} = wm_library;
 const {runWorkflow,pipeline,titles,stepName,makeStep,moveStep,sources,reference,relink,dhRef} = wm_work;
 const {reportBody,resultsBlock,reportCSS,stepRows,flowCSV,routes} = wm_record;
 const {axes,ids,shapes,groupWells,current,label,ranges} = wm_layout;
@@ -2320,7 +2500,7 @@ const {asText} = wm_sheet;
 const btn=(cmd,text,data='',cls='pbtn',attrs='')=>`<button type="button" data-wf="${cmd}" data-v="${esc(data)}" class="${cls}" ${attrs}>${text}</button>`
 const option=(value,title,now)=>`<option value="${esc(value)}" ${value===now?'selected':''}>${esc(title)}</option>`
 const style=`<style>${reportCSS}</style>`
-function properties(s,x,i,t,prefs){
+function properties(s,x,i,t,prefs,entries){
  const d=x.d,m=x.type,n=s.plateType,lang=t(0,1)
  const L=k=>labels[k]?.[lang]||k
  const select=(key,name,pairs,wide=false,now=d[key])=>`<label class="wf-field ${wide?'wf-wide':''}">${esc(name)}<select data-f="${key}">${pairs.map(([v,u])=>option(v,u,now)).join('')}</select></label>`
@@ -2339,13 +2519,23 @@ function properties(s,x,i,t,prefs){
  const ref=reference(m,n)
  const load=msg=>`<div class="wf-wide wf-ref"><div>${msg}</div>${btn('ref',t('载入示例','Load example'))}</div>`
  let a=''
+ if(['seed','ecm','media','drug','blue','tx'].includes(m)){
+   const base=sampleOf(s).mediaLabel
+   const label=d.medium?t('手填名称','Manual name'):base?t('沿用本板 · ','Plate · ')+base:t('未关联','Unlinked')
+   a+=recipePicker(entries,'medium',d,t,label)
+   if(['seed','media'].includes(m)&&!d.mediaID)a+=text('medium',t('或手填本步培养基','Or enter medium name'))
+   else a+=help(t('本步可另选培养基。只记录名称，不修改计算参数。','Choose a different medium here. The link identifies the recipe and leaves calculation inputs unchanged.'))
+ }
+ if(['if','ph'].includes(m)){
+   a+=h(t('关联缓冲液','Linked buffers'))+recipePicker(entries,'block',d,t,t('未关联','Unlinked'))+recipePicker(entries,'wash',d,t,t('未关联','Unlinked'))
+ }
  if(['seed','ecm'].includes(m)){
    const src=sources(s,t).filter(q=>q.x.id!==x.id&&(q.n!==n||q.i<i))
    a+=select('source',t('细胞来源','Cell source'),[['',t('独立样本 / 外部来源','Independent / external sample')],...(d.source&&!src.some(q=>d.source===q.x.id)?[[d.source,t('来源已失效','Source unavailable')]]:[]),...src.map(q=>[q.x.id,q.caption])],true,d.source||'')
    if(d.source)a+=help(t('按回收后实测值计数，不沿用原液量。','Use post-recovery counts. Volumes do not transfer.')+' '+btn('relinksource',t('复核来源','Recheck source'),'','textBtn'))
  }
  if(m==='seed'){
-   a+=select('kind',L('kind'),[['split',t('悬液后补液','Suspension + top-up')],['all',t('一次加满','One step')],['blank',t('空白孔 · 仅培养基','Blank · medium only')]])+text('medium',t('培养基名称','Medium'))
+   a+=select('kind',L('kind'),[['split',t('悬液后补液','Suspension + top-up')],['all',t('一次加满','One step')],['blank',t('空白孔 · 仅培养基','Blank · medium only')]])
    if(d.kind!=='blank')a+=stock+den
    a+=f('vol')+(d.kind==='split'?f('dose'):'')
  }else if(m==='ecm'){
@@ -2368,7 +2558,7 @@ function properties(s,x,i,t,prefs){
    a+=f('hours',t('KD 处理时长（可选）','KD duration (optional)'),'h')+`<div class="wf-groups">${btn('duration','24 h','24')}${btn('duration','48 h','48')}</div>`
    a+=select('role',t('类型','Role'),[['sample',t('实验组','Test')],['negative',t('非靶向对照','Non-targeting')],['positive',t('阳性对照','Positive control')]])+text('identity',t('siRNA 标识','siRNA ID'))+f('stock',t('siRNA 母液浓度','siRNA stock'),'µM')+f('target',t('孔内终浓度','Final in well'),'nM')+text('formulation',t('DharmaFECT 型号','DharmaFECT formulation'))+f('reagent',t('每孔试剂量','Reagent / well'))+f('tubeA',t('管 1 每孔小计','Tube 1 / well'))+f('tubeB',t('管 2 每孔小计','Tube 2 / well'))+f('vol')+help(t('不同 siRNA 请复制步骤并分别选择组别。未处理孔不用添加转染步骤。','Duplicate for different siRNAs. Exclude untreated wells.'))
  }else if(m==='media'){
-   a+=select('mode',t('操作','Mode'),[['replace',t('全量换液','Replace')],['add',t('补加','Top up')]])+text('medium',t('培养基名称','Medium'))+f('vol',d.mode==='add'?t('每孔补加体积','Addition / well'):L('vol'))
+   a+=select('mode',t('操作','Mode'),[['replace',t('全量换液','Replace')],['add',t('补加','Top up')]])+f('vol',d.mode==='add'?t('每孔补加体积','Addition / well'):L('vol'))
  }else if(m==='if'){
    a+=select('targets',L('targets'),[['both','Ki67 + PAX7'],['ki','Ki67'],['pax','PAX7']])+select('@control',t('另计仅二抗对照组','Additional secondary-only group'),[['',t('无','None')],...s.conditions.filter(g=>groupWells(s,g.id).length).map(g=>[g.id,label(g)])],false,x.control)
    a+=f('vol',t('每孔一抗','Primary / well'))+f('secVol')
@@ -2413,7 +2603,7 @@ function scopeForm(s,x,t){
  }
  return body
 }
-function mountWorkflow({slot,s,stage,t,get,track,store,change,render,go,ask,dialog,notify,output,reportT,langMenu}){
+function mountWorkflow({slot,s,library,stage,t,get,track,store,change,render,go,ask,dialog,notify,output,reportT,langMenu}){
  const list=pipeline(s),flow=trial(s),prefs=get('prefs',null),dial=get('dial',false)
  let idx=list.findIndex(x=>x.id===flow.focus);if(idx<0&&list.length)idx=0
  const x=list[idx],D=v=>slot.querySelector(v)
@@ -2423,7 +2613,7 @@ function mountWorkflow({slot,s,stage,t,get,track,store,change,render,go,ask,dial
  <button type="button" class="wf-jump" data-wf="focus" data-v="${r.i}" ${r.i===idx?'aria-current="step"':''}><b>${String(r.i+1).padStart(2,'0')}</b><span><strong>${esc(r.title)}</strong>
  <small>${esc([r.x.when,r.ref.all.length+t(' 孔',' wells'),r.error?t('待填写','Incomplete'):r.warnings.length?t('需核对','Review'):t('已计算','Ready')].filter(Boolean).join(' · '))}</small></span></button>
  <div>${btn('up','↑',r.i,'',`aria-label="${t('上移','Move up')} ${r.i+1}" ${r.i?'':'disabled'}`)}${btn('down','↓',r.i,'',`aria-label="${t('下移','Move down')} ${r.i+1}" ${r.i===list.length-1?'disabled':''}`)}</div></div>`
- const library=Object.keys(titles).filter(k=>k!=='legacy').map(k=>btn('add',icon(titles[k][2],17)+t(...titles[k]),k,'wf-tool','draggable="true"')).join('')
+ const paletteButtons=Object.keys(titles).filter(k=>k!=='legacy').map(k=>btn('add',icon(titles[k][2],17)+t(...titles[k]),k,'wf-tool','draggable="true"')).join('')
  const head=`<span class="wf-kicker">${n}-WELL　 /　 ${all.length} ${t('个已填孔','assigned')}</span>`
  const pkey=x?.type==='ph'?'if':x?.type
  const custom=(k,title,max)=>`<label class="wf-field">${title}<div class="wf-box"><input type="text" data-f="@${k}" maxlength="${max}" placeholder="${k==='name'?t(...titles[x.type]):t('可选','Optional')}" value="${esc(x[k])}"></div></label>`
@@ -2434,7 +2624,7 @@ function mountWorkflow({slot,s,stage,t,get,track,store,change,render,go,ask,dial
  ${scopeForm(s,x,t)}
  <div class="wf-wide wf-context" id="wfctx"></div>
  ${prefs?.[pkey]&&Object.keys(prefs[pkey]).length?`<div class="wf-wide">${btn('preset',t('重填个人预设','Reapply presets'),'','textBtn')}</div>`:''}
- ${properties(s,x,idx,t,prefs)}
+ ${properties(s,x,idx,t,prefs,library?.read()||[])}
  <label class="wf-field wf-wide">${t('操作备注','Notes')}<textarea data-f="@note" rows="2" maxlength="5000">${esc(x.note)}</textarea></label></div>
  <div id="wfpreview"></div><div class="wf-end">${btn('copy',icon('copy',16)+t('复制本步','Copy step'))}${btn('review',t('查看实验清单','Run sheet')+' →','','primary')}</div>`:
  `<div class="wf-start">${head}<h2>${t('从一个步骤开始','Start with one step')}</h2><p>${t('点击步骤或拖到流程中。只添加实际要做的操作，随时可以调整顺序。','Add only what you need. Tap a step or drag it onto the timeline. Reorder at any time.')}</p>
@@ -2446,7 +2636,7 @@ function mountWorkflow({slot,s,stage,t,get,track,store,change,render,go,ask,dial
  ${reportBody(s,reportT,dial)}<div class="wf-end">${btn('edit',t('← 继续编辑','← Edit steps'))}</div></div>`
  }else{
    slot.innerHTML=style+`<div class="wf-layout"><aside class="wf-side"><div class="card wf-tools">
-   <div class="wf-head"><h2>${icon('plus',19)}${t('添加步骤','Add steps')}</h2><button type="button" class="textBtn" data-action="presets">${t('个人预设','Presets')}</button></div><div class="wf-library">${library}</div></div>
+   <div class="wf-head"><h2>${icon('plus',19)}${t('添加步骤','Add steps')}</h2><button type="button" class="textBtn" data-action="presets">${t('个人预设','Presets')}</button></div><div class="wf-library">${paletteButtons}</div></div>
    <div class="card wf-timeline"><div class="wf-head"><h2>${t('当前流程','Workflow')} · ${list.length}</h2><span class="wf-muted">${t('拖动或点 ↑↓','Drag or use ↑↓')}</span></div>
    <div id="wflist"></div><div data-end="true" class="wf-drop">${t('拖到这里追加步骤','Drop here to append')}</div>
    <div id="wfpaths"></div>${btn('review',t('预览与导出','Preview & export')+' →','','primary')}</div></aside>
@@ -2497,6 +2687,7 @@ function mountWorkflow({slot,s,stage,t,get,track,store,change,render,go,ask,dial
    if(el.id==='wfLanguage'){s.reportLang=v;store();render();return}
    if(!k||el.tagName!=='SELECT')return
    change(()=>{
+     if(k.startsWith('lib-')){bindRecipe(x.d,k.slice(4),library.read().find(q=>q.id===v));return}
      if(k==='source'){bindSource(v);x.d.stock='';x.d.recovered='';return}
      if(k==='@control'){x.control=v;return}
      const d=x.d
@@ -2511,6 +2702,8 @@ function mountWorkflow({slot,s,stage,t,get,track,store,change,render,go,ask,dial
    })
  })
  slot.addEventListener('click',async e=>{
+   const create=e.target.closest('[data-create-recipe]')?.dataset.createRecipe
+   if(create)return library.edit(create,null,e=>change(()=>bindRecipe(x.d,create==='medium'?'media':create,e)))
    const b=e.target.closest('button[data-wf]');if(!b)return
    const k=b.dataset.wf,v=b.dataset.v,j=+v
    if(k==='add')return add(v)
@@ -2574,6 +2767,7 @@ return {mountWorkflow};
 
 // plan.mjs
 const wm_plan = (() => {
+const {makeLibrary,recipePicker,recipeLinks,sampleOf,bindRecipe} = wm_library;
 const {plateArt} = wm_art;
 const {pipeline,makeStep} = wm_work;
 const {flowCSV,documentHTML} = wm_record;
@@ -2616,6 +2810,39 @@ function makePlanner({root,t,title,dialog,notify,get,set,send,back,importPresets
  const num=()=>s.plateType
  const rowCol=()=>shapes[num()]
  const activeTag=()=>s.conditions.indexOf(active(s))+1
+ const library=makeLibrary({get,set,dialog,modal,notify,t,download,redraw:()=>{if(!root.hidden)render()}})
+ function sampleEditor(draft={...sampleOf(s)}){
+   const field=(k,title)=>`<label class="wf-field">${title}<div class="wf-box"><input name="${k}" type="text" autocomplete="off" maxlength="120" value="${esc(draft[k])}"></div></label>`
+   const entries=library.read()
+   dialog(t('样本与培养基','Sample and medium')+' · '+num()+t(' 孔','-well'),`<form class="p-stack" id="wmSample">
+    ${field('cell',t('细胞系','Cell line'))}${field('passage',t('传代数 Passage','Passage number'))}
+    ${recipePicker(entries,'medium',draft,t,t('未关联','Unlinked'),true)}
+    <button class="textBtn" type="button" id="wmNewMedium">+ ${t('新建培养基配方','Create medium recipe')}</button>
+    <p>${t('按当前板型记录。具体步骤可以单独选用其他培养基。','Applies to the current plate. Individual steps can specify a different medium.')}</p>
+    <button type="submit" class="primary">${t('保存样本信息','Save sample details')}</button></form>`)
+   const form=$('wmSample')
+   const capture=()=>{
+     draft.cell=form.elements.namedItem('cell').value.trim()
+     draft.passage=form.elements.namedItem('passage').value.trim()
+     const id=$('wmSelect').value
+     if(!id||id!==draft.mediaID)bindRecipe(draft,'media',entries.find(q=>q.id===id))
+   }
+   $('wmNewMedium').onclick=()=>{capture();library.edit('medium',null,e=>{bindRecipe(draft,'media',e);sampleEditor(draft)})}
+   form.onsubmit=e=>{e.preventDefault();capture();modal.close();change(()=>trial(s).sample=draft)}
+ }
+ root.addEventListener('click',e=>{
+   const link=e.target.closest('[data-recipe]')
+   if(link){e.preventDefault();library.show(link.dataset.recipe)}
+   if(e.target.closest('[data-lib]'))library.browse()
+   if(e.target.closest('[data-sample]'))sampleEditor()
+ })
+ function openRecipe(){
+   const match=location.hash.match(/^#recipe-([a-zA-Z0-9_-]{8,90})$/)
+   if(match)library.show(match[1])
+ }
+ window.addEventListener('hashchange',openRecipe)
+ if(location.hash.startsWith('#recipe-'))queueMicrotask(openRecipe)
+
  function paintHeader(){
    const el=$('eyebrow')
    el.innerHTML=icon('grid',21)+num()+'-WELL PLATE'
@@ -2730,11 +2957,15 @@ function makePlanner({root,t,title,dialog,notify,get,set,send,back,importPresets
    bar.className='p-steps'
    bar.innerHTML=[t('孔板布局','Plate layout'),t('编排步骤','Workflow'),t('实验清单','Run sheet')].map((name,i)=>cmd('stage',`<b>${i+1}</b><strong>${name}</strong><small>${values[i]}</small>`,'',`data-i="${i}" aria-pressed="${i===stage}"`)).join('')
    root.querySelector('.p-top').after(bar)
+   const strip=document.createElement('div')
+   strip.className='wm-strip'
+   strip.innerHTML=`<button class="textBtn" type="button" data-sample>${icon('seed',18)}${t('样本与培养基','Sample and medium')}</button>${recipeLinks(s,null,t)||`<span class="wf-muted">${t('细胞系 · 传代数 · 培养基','Cell line · Passage · Medium')}</span>`}<span class="p-spacer"></span><button class="pbtn" type="button" data-lib>${icon('book',16)}${t('试剂库','Reagent library')}</button>`
+   bar.after(strip)
    if(!stage)return
    root.querySelector('.p-board').remove();root.querySelector('.p-side').remove()
    const slot=document.createElement('div');slot.className='wf-shell'
-   bar.after(slot)
-   mountWorkflow({slot,s,stage,t,reportT,langMenu,get,track,store,change,render,go,ask,dialog,notify,output:exportFile})
+   strip.after(slot)
+   mountWorkflow({slot,s,library,stage,t,reportT,langMenu,get,track,store,change,render,go,ask,dialog,notify,output:exportFile})
  }
  function go(i){stage=Math.min(2,i);render();root.scrollIntoView({block:'start'})}
  function input(id,name,v='',type='text',wide=false,max=30){
@@ -3047,6 +3278,7 @@ function guide(){
   const items=[
     [t('实验工作站','Experiment workflow'),t('先选板型和条件，选孔并填入。编排步骤时可点击添加、拖动排序，也可用上下箭头调整。按组步骤跟随布板，固定孔变更后需复核。实验清单可打印、导出 HTML 或 CSV，完整设计 JSON 可重新编辑。快捷计算独立使用。','Assign groups to wells. Add steps, then drag or use arrows to reorder. Groups follow the layout. Recheck fixed wells after changes. Print or export HTML and CSV. Save JSON to edit later. Quick tools are standalone.')],
     [t('包埋与转染','Encapsulation and transfection'),t('6 孔与 96 孔可主动载入厂家示例。包埋可直接作为首步。凝胶和覆盖液分开记录，转染按整孔换液计算。同一批液对应一个配方，多个配方请复制步骤分别选组。','For 6 and 96 wells, load manufacturer examples on demand. Encapsulation can be the first step. Gel and overlay stay separate. Transfection replaces medium. Duplicate a step for each distinct recipe.')],
+    [t('试剂库','Reagent library'),t('按板记录细胞系与传代数。关联培养基与 IF 缓冲液后，点击清单内名称即可查看版本。配方明细单独保存在本机试剂库，请另行备份。','Record cell line and passage per plate. Select medium and IF buffers and click their names to view linked revisions. Back up the local library separately from the design.')],
     [t('个人预设','Personal presets'),t('从我的配方导入本机预设。共用电脑上的同一个浏览器配置文件会共享本地数据。','Import presets in My recipes. People using the same browser profile can see its saved data.')],
     [t('孔数与体积','Wells and volumes'),t('配制孔数 = 实验孔数 + 额外预留孔数。预留只用于补偿损耗。顶部孔板按实验孔数示意，最多显示 96 孔，计算可跨板。体积均用 µL，1 mL = 1,000 µL。','Batch wells = experimental wells + extras for handling loss. The illustration highlights up to 96 experimental wells. The math works across plates. 1 mL = 1,000 µL.')],
     [t('细胞接种','Cell seeding'),t('用本次测得并校正计数稀释倍数的细胞浓度替换示例。分步接种先配细胞悬液，再单独补液。一次加满则用终体积配悬液。','Replace the example with the current dilution-corrected cell count. Two steps separates suspension and top-up. One step uses the whole well volume for suspension.')],
