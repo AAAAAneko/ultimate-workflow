@@ -802,6 +802,21 @@ body[data-mode=if] .metrics.wm-four,.wf-result .metrics.wm-four{grid-template-co
  .wm-den-grid[data-size="96"] .wm-cell{font-size:min(11px, max(7px,calc(10cqw / var(--digits))));max-width:100%;overflow:hidden}
 }
 .wm-den-grid .p-well.used{padding:0}
+
+.wm-modes{display:flex;align-items:center;padding:3px;background:#eaf1f4;border-radius:9px;gap:2px}
+.wm-modes button{min-height:32px;font-weight:600;font-size:13px;padding:0 12px;color:#496878;border-radius:7px}
+.wm-modes [aria-pressed=true]{background:#fff;color:#026961;box-shadow:0 1px 4px #122b391a}
+.wm-badge i{height:12px;width:12px;display:inline-block;border-radius:50%;border:1px solid #16384730}
+.wm-badge{display:inline-flex;align-items:center;gap:6px;min-height:32px}
+.wm-unassigned,.p-well.used.wm-unassigned{border:1px dashed #638491}
+.wm-loose{font-size:.86em;line-height:1;color:#436879}
+.wf-selector{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:700px){
+ .wm-loose{display:none}
+ .wf-selector{grid-template-columns:1fr 1fr}
+ .wm-modes button{min-height:36px}
+ .wm-denbar{gap:6px}
+}
 </style>
 </head>
 <body>
@@ -1569,9 +1584,13 @@ const ids=n=>axes(n).flatMap(r=>Array.from({length:shapes[sizeOf(n)][1]},(_,i)=>
 const label=c=>[c.name,c.treatment,c.timePoint].filter(Boolean).join(' · ')
 // Version 1 covers the original untagged design and legacy Plate Planner layouts.
 // New versions must add a migration here and a round-trip fixture before publishing.
-const designVersion=3
+const designVersion=4
 function designFile(s){
- return {...s,format:'WellMix-Design',schemaVersion:s.order?.length||Object.keys(s.plateNames||{}).length||Object.keys(s.densities||{}).length||Object.keys(s.plates).some(k=>k.includes('-'))||Object.values(s.flow||{}).some(f=>f.steps?.some(x=>x.d?.densityMode==='layout'))?designVersion:2}
+ // Emit the earliest compatible format so older copies can still read simple designs.
+ const anyStep=predicate=>Object.values(s.flow||{}).some(f=>f.steps?.some(predicate))
+ const independent=Object.entries(s.densities||{}).some(([id,map])=>Object.keys(map).some(w=>!s.plates[id]?.[w]))||anyStep(x=>x.scope==='density')
+ const hasV3=s.order?.length||Object.keys(s.plateNames||{}).length||Object.keys(s.densities||{}).length||Object.keys(s.plates).some(k=>k.includes('-'))||anyStep(x=>x.d?.densityMode==='layout')
+ return {...s,format:'WellMix-Design',schemaVersion:independent?designVersion:hasV3?3:2}
 }
 function migrate(data){
  if(!data||typeof data!=='object'||Array.isArray(data))throw Error('design')
@@ -1653,7 +1672,10 @@ function removeCondition(s,id){
  if(s.conditions.length<=1)return
  s.conditions=s.conditions.filter(c=>c.id!==id)
  if(s.activeConditionId===id)s.activeConditionId=s.conditions[0].id
- for(const [n,plate] of Object.entries(s.plates))for(const [pos,w] of Object.entries(plate))if(w.conditionId===id){delete plate[pos];if(s.densities[n])delete s.densities[n][pos]}
+ for(const [n,plate] of Object.entries(s.plates))for(const [pos,w] of Object.entries(plate))if(w.conditionId===id){
+   delete plate[pos]
+   if(s.flow[n]?.seed)delete s.flow[n].seed[pos]
+ }
 }
 function rect(n,a,b){
  const [x,y]=[a,b].map(p=>Number(p.slice(1)))
@@ -1743,7 +1765,7 @@ function validateFlow(s,raw){
      flow.steps=d.steps.map(x=>{
        if(!['seed','drug','tx','ecm','media','if','ph','stain','blue','dilute','note','legacy'].includes(x.type))throw Error('unknown-step')
        const id=str(x.id,80)
-       if(!/^[A-Za-z0-9_-]+$/.test(id)||used.has(id)||!['all','groups','fixed'].includes(x.scope))bad()
+       if(!/^[A-Za-z0-9_-]+$/.test(id)||used.has(id)||!['all','groups','fixed','density'].includes(x.scope))bad()
        used.add(id)
        if(!Array.isArray(x.fixed)||!x.fixed.every(w=>allowed.includes(w))||!Array.isArray(x.groups)||x.groups.length>500)bad()
        const data={}
@@ -1771,7 +1793,7 @@ const plateLabel=(s,id=s.plateType)=>plateTitle(s,id)+' · '+sizeOf(id)+'-well'
 const densityMap=(s,id=s.plateType)=>s.densities?.[id]||{}
 function plateUsed(s,id){
  const f=s.flow[id]
- return Boolean(Object.keys(s.plates[id]||{}).length||f?.steps?.length||f?.logs?.length||Object.values(f?.sample||{}).some(Boolean)||s.plateNames?.[id]||id.includes('-'))
+ return Boolean(Object.keys(densityMap(s,id)).length||Object.keys(s.plates[id]||{}).length||f?.steps?.length||f?.logs?.length||Object.values(f?.sample||{}).some(Boolean)||s.plateNames?.[id]||id.includes('-'))
 }
 function plateKeys(s){
  return [...new Set([...(s.order||[]),...Object.keys(s.plates).filter(id=>plateUsed(s,id)),s.plateType])]
@@ -1831,12 +1853,23 @@ function setDensity(s,wells,value){
  if(!Array.isArray(wells)||!wells.every(w=>ids(id).includes(w))||!clear&&(!Number.isSafeInteger(value)||value<0||value>1e12))throw Error('density')
  for(const w of wells){
    if(clear){if(s.densities[id])delete s.densities[id][w];continue}
-   if(!current(s)[w])current(s)[w]=well(active(s))
    ;(s.densities[id]??={})[w]=value
  }
  if(!Object.keys(densityMap(s)).length)delete s.densities[id]
 }
-function densityGroups(s,wells=groupWells(s)){
+// A condition and a density are independent optional records for the same coordinate.
+const densityWells=(s,id=s.plateType)=>ids(id).filter(w=>densityMap(s,id)[w]!=null)
+const usedWells=(s,id=s.plateType)=>ids(id).filter(w=>s.plates[id][w]||densityMap(s,id)[w]!=null)
+const ungroupedWells=s=>densityWells(s).filter(w=>!current(s)[w])
+function clearWells(s,wells,field){
+ if(!['condition','density','both'].includes(field)||!wells.every(w=>ids(s.plateType).includes(w)))throw Error('wells')
+ if(field!=='density')for(const w of wells){
+   delete current(s)[w]
+   if(s.flow[s.plateType]?.seed)delete s.flow[s.plateType].seed[w]
+ }
+ if(field!=='condition')setDensity(s,wells,null)
+}
+function densityGroups(s,wells=usedWells(s)){
  const entries=new Map(),map=densityMap(s)
  for(const w of wells){
    const count=map[w]??null
@@ -1860,7 +1893,7 @@ function restorePlates(d,data){
  for(const [id,map] of Object.entries(data.densities??{})){
    valid(exists(id)&&map&&typeof map==='object'&&!Array.isArray(map))
    for(const [w,v] of Object.entries(map)){
-     valid(Object.hasOwn(d.plates[id],w)&&Number.isSafeInteger(v)&&v>=0&&v<=1e12)
+     valid(ids(id).includes(w)&&Number.isSafeInteger(v)&&v>=0&&v<=1e12)
      ;(d.densities[id]??={})[w]=v
    }
  }
@@ -1877,7 +1910,7 @@ function wellTable(s,t,keys=plateKeys(s)){
  }))]
 }
 
-return {shapes, palette, today, axes, ids, label, designVersion, designFile, fresh, cleanDesign, current, active, groupWells, well, setCondition, removeCondition, rect, dragRange, ranges, sequence, distribute, transfer, rowsFor, sizeOf, plateTitle, plateLabel, densityMap, plateUsed, plateKeys, newKey, newPlate, referencedBy, dropPlate, setDensity, densityGroups, wellTable};
+return {shapes, palette, today, axes, ids, label, designVersion, designFile, fresh, cleanDesign, current, active, groupWells, well, setCondition, removeCondition, rect, dragRange, ranges, sequence, distribute, transfer, rowsFor, sizeOf, plateTitle, plateLabel, densityMap, plateUsed, plateKeys, newKey, newPlate, referencedBy, dropPlate, setDensity, densityWells, usedWells, ungroupedWells, clearWells, densityGroups, wellTable};
 })();
 
 // experiment.mjs
@@ -1947,7 +1980,7 @@ return {trial, stamp, seedSets, planSeed, report};
 // plot.mjs
 const wm_plot = (() => {
 // Canvas renderer adapted from Aneko's original Plate Planner.
-const {sizeOf,plateTitle,densityMap,shapes,axes,ids,current,label,ranges,groupWells,today} = wm_layout;
+const {usedWells,ungroupedWells,sizeOf,plateTitle,densityMap,shapes,axes,ids,current,label,ranges,groupWells,today} = wm_layout;
 function ink(color){
  const v=color.match(/[a-f0-9]{2}/ig).map(x=>parseInt(x,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4)
  return .2126*v[0]+.7152*v[1]+.0722*v[2]>.179?'#091d29':'#fff'
@@ -1955,8 +1988,8 @@ function ink(color){
 function plot(state,t){
  const n=sizeOf(state.plateType)
  const plateDefs={[n]:{rows:axes(n),cols:shapes[n][1],title:plateTitle(state)+` · `+n+t(' 孔板','-well plate')}}
- const getWellData=w=>current(state)[w],getWells=()=>ids(n),formatWellRanges=ranges
- const getPlateGroups=()=>state.conditions.map(c=>({label:label(c),wells:groupWells(state,c.id),color:c.color})).filter(g=>g.wells.length)
+ const getWellData=w=>current(state)[w]||(densityMap(state)[w]!=null?{color:'#d1e6ea',name:'—'}:null),getWells=()=>ids(n),formatWellRanges=ranges
+ const getPlateGroups=()=>state.conditions.map(c=>({label:label(c),wells:groupWells(state,c.id),color:c.color})).concat([{label:t('仅记录密度 · 未分组','Density only · ungrouped'),wells:ungroupedWells(state),color:'#d1e6ea'}]).filter(g=>g.wells.length)
 function renderPlateCanvas(scale = 2) {
   const def = plateDefs[n];
   const showAxis = true;
@@ -2113,7 +2146,7 @@ function drawCanvasLegend(ctx, x, y, legend) {
   ctx.fillStyle = "#647084";
   ctx.textAlign = "left";
   ctx.font = "700 13px -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif";
-  ctx.fillText(`${t("已填孔","Filled")} ${Object.keys(state.plates[state.plateType]).length}/${getWells().length}`, x, y);
+  ctx.fillText(`${t("已用孔","Used")} ${usedWells(state).length}/${getWells().length}`, x, y);
   legend.items.forEach(({ group, lines, offset, left }) => {
     const cursorX = x + left;
     const cursorY = y + offset;
@@ -2301,7 +2334,7 @@ return {validateLibrary, combineLibrary, libraryTitle, bindRecipe, sampleOf, lin
 // work.mjs
 const wm_work = (() => {
 const {number,blank,calculate} = wm_math;
-const {sizeOf,plateLabel,densityMap,densityGroups,groupWells,current,ranges,label,ids} = wm_layout;
+const {usedWells,densityWells,sizeOf,plateLabel,densityMap,densityGroups,groupWells,current,ranges,label,ids} = wm_layout;
 const {trial,seedSets,stamp} = wm_experiment;
 const {esc,fmt,vol,labels,errors} = wm_ui;
 const {ifResult} = wm_immuno;
@@ -2352,9 +2385,13 @@ function reference(type,n){
  return null
 }
 function scopeFor(s,x){
- const filled=groupWells(s),excluded=['if','ph'].includes(x.type)&&x.control?groupWells(s,x.control):[]
+ const filled=usedWells(s),excluded=['if','ph'].includes(x.type)&&x.control?groupWells(s,x.control):[]
  const control=x.type==='if'?excluded:[]
- const wanted=x.scope==='fixed'?x.fixed:x.scope==='groups'?filled.filter(w=>x.groups.includes(current(s)[w].conditionId)):filled
+ // Existing non-seeding steps retain their original group-based coverage.
+ const wanted=x.scope==='fixed'?x.fixed:
+   x.scope==='density'?densityWells(s):
+   x.scope==='groups'?groupWells(s).filter(w=>x.groups.includes(current(s)[w].conditionId)):
+   x.type==='seed'?filled:groupWells(s)
  const wells=filled.filter(w=>wanted.includes(w)&&!excluded.includes(w))
  const missing=x.scope==='fixed'?wanted.filter(w=>!filled.includes(w)):[]
  const gone=x.scope==='groups'&&x.groups.some(id=>!groupWells(s,id).length)||!!x.control&&!excluded.length
@@ -2520,17 +2557,17 @@ function sources(s,t){
    const ref=scopeFor(plate,x)
    const names=s.conditions.filter(g=>ref.wells.some(w=>current(plate)[w]?.conditionId===g.id)).map(label).join(' / ')
    const caption=[plateLabel(plate)+' #'+(i+1),stepName(x,t),x.d.identity||x.d.name||'',x.d.hours?x.d.hours+' h':'',x.when,names,ranges(ref.wells)].filter(Boolean).join(' · ')
-   list.push({i,x,n,ref,caption,stamp:JSON.stringify([n,ref.wells.map(w=>[w,current(plate)[w].conditionId]),x.d.identity||x.d.name||'',x.name,x.when,x.d.hours||'',x.d.target||x.d.t||'',x.d.reagent||'',x.d.stiffness||'',x.d.formulation||'',...((x.type==='seed'&&x.d.densityMode==='layout')?[densityGroups(plate,ref.wells)]:[])]),bad:changed(plate,x)||ref.gone||ref.missing.length||!ref.wells.length})
+   list.push({i,x,n,ref,caption,stamp:JSON.stringify([n,ref.wells.map(w=>[w,x.scope==='density'&&x.type==='seed'?null:current(plate)[w]?.conditionId??null]),x.d.identity||x.d.name||'',x.name,x.when,x.d.hours||'',x.d.target||x.d.t||'',x.d.reagent||'',x.d.stiffness||'',x.d.formulation||'',...((x.type==='seed'&&x.d.densityMode==='layout')?[densityGroups(plate,ref.wells)]:[])]),bad:changed(plate,x)||ref.gone||ref.missing.length||!ref.wells.length})
  }
  return list
 }
-function branches(s,list){
+function branches(s,list,t=(a,b)=>b){
  const byRoute=new Map()
- for(const w of groupWells(s)){
+ for(const w of usedWells(s)){
    const path=list.filter(r=>r.ref.all.includes(w))
    const key=path.map(r=>r.i).join('-')
    if(!byRoute.has(key))byRoute.set(key,{path,wells:[],names:new Set()})
-   const line=byRoute.get(key);line.wells.push(w);line.names.add(label(current(s)[w]))
+   const line=byRoute.get(key);line.wells.push(w);line.names.add(current(s)[w]?label(current(s)[w]):t('未分组','Ungrouped'))
  }
  return [...byRoute.values()]
 }
@@ -2575,7 +2612,7 @@ function runWorkflow(s,t,dial=false,stack=[]){
        out={rows:log.rows,summary:t('只读快照','Read-only snapshot'),html:`<div class="p-log-data">${log.rows.map(row=>'<div>'+row.map(v=>'<span>'+esc(v)+'</span>').join('')+'</div>').join('')}</div>`,warnings:[t('来自旧版的快照，布局变动后请核对原始记录。','Legacy snapshot. Review against the current layout.')]}
      }else{
        if(ref.gone||ref.missing.length||changed(s,x))throw Error(t('原孔位或分组已改变，请重新选择本步范围。','Assignments changed. Reselect the scope of this step.'))
-       if(!wells.length)throw Error(t('请先在布局中填入条件并选择本步的实验孔。','Assign conditions in Layout and choose sample wells.'))
+       if(!wells.length)throw Error(x.scope==='density'?t('先在布局中记录接种密度。','Record densities in Plate layout first.'):t('请选择实验孔。未分组的孔可以选「已填密度」或「指定孔位」。','Choose wells. For ungrouped wells, use With density or Pick wells.'))
        if(x.d.source&&['seed','ecm'].includes(x.type)){
          if(!src||src.bad||src.stamp!==x.d.sourceStamp||src.n===s.plateType&&src.i>=i||stack.includes(src.n))throw Error(t('来源已变化或顺序有误，请复核并重选细胞来源。','Source changed or out of order. Check and reselect the source.'))
          if(src.n!==s.plateType&&!cross.has(src.n))cross.set(src.n,runWorkflow({...s,plateType:src.n},t,false,[...stack,s.plateType]))
@@ -2589,11 +2626,15 @@ function runWorkflow(s,t,dial=false,stack=[]){
        else if(['media','ecm','tx'].includes(x.type)||x.type==='seed'&&x.d.kind==='blank')out=extraMix(x,sizeOf(s.plateType),wells.length,t,dial)
        else if(x.type==='drug')out=drugMix(x,ref,previous,t,dial)
        else out=normal(x,ref,previous,t,dial)
+       if(x.type==='seed'&&x.scope==='density'){
+         const skipped=groupWells(s).filter(w=>densityMap(s)[w]==null)
+         if(skipped.length)out.warnings.push(t('本步仅计算已填密度的孔。以下分组孔没有密度，未计入。','Only recorded densities are included. These grouped wells have no density and are excluded.')+' '+ranges(skipped))
+       }
        if(x.type==='seed'&&(x.d.kind==='blank'||x.d.densityMode!=='layout')){
          const map=densityMap(s),conflict=wells.filter(w=>map[w]!=null&&map[w]!==Number(x.d.kind==='blank'?0:x.d.density))
          if(conflict.length)out.warnings.push(t('本步按手填值计算，与布局记录不同，请核对或切换为按孔位计算。','Manual values differ from the layout. Review or use recorded densities.')+' '+ranges(conflict))
        }
-       if(x.type==='tx'&&new Set(wells.map(w=>current(s)[w].conditionId)).size>1)out.warnings.push(t('多个组共用同一种 siRNA 配方。不同 siRNA 请拆成多个步骤。','Multiple groups share this mix. Use separate steps for distinct siRNAs.'))
+       if(x.type==='tx'&&new Set(wells.map(w=>current(s)[w]?.conditionId)).size>1)out.warnings.push(t('多个组共用同一种 siRNA 配方。不同 siRNA 请拆成多个步骤。','Multiple groups share this mix. Use separate steps for distinct siRNAs.'))
        if(['seed','ecm'].includes(x.type)){
          if(!x.d.source&&wells.some(w=>assigned.has(w)))out.warnings.push(t('部分孔在前面已经接种或包埋，请确认是重复处理还是范围重叠。','Some wells already have seed or matrix. Check for overlapping assignments.'))
          wells.forEach(w=>assigned.add(w))
@@ -2652,7 +2693,7 @@ return {titles, dhRef, lunaRef, typeName, stepName, makeStep, pipeline, referenc
 // record.mjs
 const wm_record = (() => {
 const {linksFor,recipeLinks} = wm_library;
-const {sizeOf,plateLabel,plateTitle,plateKeys,densityMap,densityGroups,axes,shapes,ranges,label,current,groupWells} = wm_layout;
+const {usedWells,ungroupedWells,sizeOf,plateLabel,plateTitle,plateKeys,densityMap,densityGroups,axes,shapes,ranges,label,current,groupWells} = wm_layout;
 const {esc,vol} = wm_ui;
 const {ink} = wm_plot;
 const {runWorkflow,titles,typeName,branches} = wm_work;
@@ -2661,6 +2702,8 @@ function description(s,r,t){
  const {x,ref}=r
  const lines=[t('实验孔','Sample wells')+' · '+ref.wells.length+' · '+(ranges(ref.wells)||'—')]
  const names=s.conditions.filter(g=>ref.wells.some(w=>current(s)[w]?.conditionId===g.id)).map(label)
+ if(x.scope==='density')lines.push(t('按接种密度记录选孔','Wells with recorded density'))
+ if(ref.wells.some(w=>!current(s)[w]))names.push(t('未分组','Ungrouped'))
  if(r.source)lines.push(t('细胞来源 · ','Cells from · ')+r.source)
  if(r.parents.length)lines.push(t('同孔前序步骤 · ','Previous in these wells · ')+r.parents.map(i=>'#'+i).join(' / '))
  if(names.length)lines.push(names.join(' / '))
@@ -2711,24 +2754,25 @@ function densitySummary(s,t){
 }
 function flowCSV(s,t,dial,whole=false){
  const list=runWorkflow(s,t,dial)
- return [['WellMix',s.projectName,s.experimentDate,plateLabel(s),s.globalNotes],...linksFor(s,null,t).map(a=>a.slice(0,2)),[t('步骤数','Steps'),list.length,t('未完成','Incomplete'),list.filter(r=>r.error).length],[],[t('分组','Group'),t('条件','Condition'),t('处理','Treatment'),t('时间点','Time'),t('孔位','Wells'),t('备注','Notes')],...s.conditions.flatMap((g,i)=>{const w=groupWells(s,g.id);return w.length?[[i+1,g.name,g.treatment,g.timePoint,ranges(w),g.note]]:[]}),...densityRows(s,t),...(whole?[]:linked(s,list,t,dial)).flatMap(([n,rows])=>[[],[t('来源板','Source plate'),plateLabel(s,n)],...linksFor({...s,plateType:n},null,t).map(a=>a.slice(0,2)),...rows.flatMap(r=>[[],...stepRows({...s,plateType:n},r,t)])]),[],[t('当前板','Current plate'),plateLabel(s)],...list.flatMap(r=>[[],...stepRows(s,r,t)])]
+ return [['WellMix',s.projectName,s.experimentDate,plateLabel(s),s.globalNotes],...linksFor(s,null,t).map(a=>a.slice(0,2)),[t('步骤数','Steps'),list.length,t('未完成','Incomplete'),list.filter(r=>r.error).length],[],[t('分组','Group'),t('条件','Condition'),t('处理','Treatment'),t('时间点','Time'),t('孔位','Wells'),t('备注','Notes')],...s.conditions.flatMap((g,i)=>{const w=groupWells(s,g.id);return w.length?[[i+1,g.name,g.treatment,g.timePoint,ranges(w),g.note]]:[]}),...(ungroupedWells(s).length?[['—',t('未分组','Ungrouped'),'','',ranges(ungroupedWells(s)),'']]:[]),...densityRows(s,t),...(whole?[]:linked(s,list,t,dial)).flatMap(([n,rows])=>[[],[t('来源板','Source plate'),plateLabel(s,n)],...linksFor({...s,plateType:n},null,t).map(a=>a.slice(0,2)),...rows.flatMap(r=>[[],...stepRows({...s,plateType:n},r,t)])]),[],[t('当前板','Current plate'),plateLabel(s)],...list.flatMap(r=>[[],...stepRows(s,r,t)])]
 }
 function diagram(s,t){
  const w=shapes[sizeOf(s.plateType)][1]
  const lines=axes(s.plateType).map(letter=>`<tr><th>${letter}</th>${Array.from({length:w},(_,i)=>{
-   const g=current(s)[letter+(i+1)]
+   const pos=letter+(i+1),g=current(s)[pos]
+   if(!g&&densityMap(s)[pos]!=null)return '<td style="background:#d1e6ea;color:#274957">◇</td>'
    return g?`<td style="background:${g.color};color:${ink(g.color)}">${s.conditions.findIndex(k=>k.id===g.conditionId)+1}</td>`:'<td>·</td>'
  }).join('')}</tr>`).join('')
  return `<div class="wf-map"><table><thead><tr><th></th>${Array.from({length:w},(_,i)=>'<th>'+(i+1)+'</th>').join('')}</tr></thead><tbody>${lines}</tbody></table><div>${s.conditions.map((g,i)=>{
    const used=groupWells(s,g.id)
    return used.length?`<p><b style="border-left:6px solid ${g.color};padding-left:7px">${i+1} · ${esc(label(g))}</b><br>${used.length} ${t('孔','wells')} · ${ranges(used)}${g.note?'<br>'+esc(g.note):''}</p>`:''
- }).join('')}</div></div>`
+ }).join('')}${ungroupedWells(s).length?'<p><b>◇ '+t('仅记录密度 · 未分组','Density only · ungrouped')+'</b><br>'+ranges(ungroupedWells(s))+'</p>':''}</div></div>`
 }
 function resultsBlock(r,t){
  return `${r.error?'<div class="wf-alert">'+t('待填写或核对 · ','Incomplete · ')+esc(r.error)+'</div>':''}${r.warnings.map(w=>'<div class="wf-alert">'+esc(w)+'</div>').join('')}<div class="wf-result">${r.html}</div>`
 }
 function routes(s,list,t){
- const lines=branches(s,list)
+ const lines=branches(s,list,t)
  if(lines.length<2||!list.length)return ''
  return '<div class="wf-routes"><h4>'+t('各组路径','Paths by well')+'</h4>'+lines.map(row=>`<div><b>${esc([...row.names].join(' / '))} · ${ranges(row.wells)}</b><div>${row.path.map(r=>esc('#'+(r.i+1)+' '+r.title)).join(' → ')||t('未安排','Unassigned')}</div></div>`).join('')+'</div>'
 }
@@ -2736,7 +2780,7 @@ function reportBody(s,t,dial,whole=false){
  const list=runWorkflow(s,t,dial),links=whole?[]:linked(s,list,t,dial),all=[...list,...links.flatMap(v=>v[1])],missing=all.filter(r=>r.error).length,flags=all.filter(r=>r.warnings.length).length
  return `<article class="wf-paper"><div class="wf-over">WELLMIX　 /　 ${esc(plateTitle(s))}　 /　 ${sizeOf(s.plateType)}-WELL　 /　 ${esc(s.experimentDate)}</div>
  <h2>${esc(s.projectName||t('实验清单','Experiment run sheet'))}</h2>
- <p>${groupWells(s).length} / ${sizeOf(s.plateType)} ${t('孔已填','assigned')}　·　${list.length} ${t('步',list.length===1?'step':'steps')}　·　${t('移液枪参考','Device guide')} ${dial?'Tacta':t('关闭','off')}</p>
+ <p>${usedWells(s).length} / ${sizeOf(s.plateType)} ${t('孔已用','used')}　·　${list.length} ${t('步',list.length===1?'step':'steps')}　·　${t('移液枪参考','Device guide')} ${dial?'Tacta':t('关闭','off')}</p>
  ${recipeLinks(s,null,t)}
  ${s.globalNotes?'<p class="wf-notes">'+esc(s.globalNotes)+'</p>':''}
  ${diagram(s,t)}${densitySummary(s,t)}${routes(s,list,t)}
@@ -2772,7 +2816,7 @@ const reportCSS=`.wf-paper .wm-densities tr>*{text-align:left}.wf-paper .wm-dens
 @media print{.wf-paper{print-color-adjust:exact;-webkit-print-color-adjust:exact;font-size:10pt}.wf-paper h2,.wf-paper h3,.wf-paper h4,.wf-paper .wf-over,.wf-paper .wf-desc,.wf-paper thead{break-after:avoid}.wf-paper tr,.wf-paper .metrics,.wf-paper .stages,.wf-paper .instructions,.wf-paper .wf-sect,.wf-paper .wf-alert{break-inside:avoid}.wf-paper table{font-size:9.5pt}.wf-paper .wf-page{margin-top:14px;padding-top:12px}.wf-paper .wf-route{display:none}}`
 function wholeReport(s,t,dial){
  const boards=plateKeys(s).map(n=>({...s,plateType:n}))
- const links=boards.map(p=>`<a href="#plate-${p.plateType}">${esc(plateLabel(p))} · ${groupWells(p).length}${t(' 个已填孔',' assigned')} · ${p.flow[p.plateType]?.steps?.length||0}${t(' 步',' steps')}</a>`)
+ const links=boards.map(p=>`<a href="#plate-${p.plateType}">${esc(plateLabel(p))} · ${usedWells(p).length}${t(' 个已用孔',' used')} · ${p.flow[p.plateType]?.steps?.length||0}${t(' 步',' steps')}</a>`)
  return `<nav class="wf-paper"><div class="wf-over">WELLMIX / ${s.experimentDate?esc(s.experimentDate):''}</div><h2>${esc(s.projectName||t('实验清单','Experiment run sheet'))} · ${boards.length}${t(' 块板',' plates')}</h2><p>${t('按板分节。跨板使用的来源步骤只列一次，请按来源关系和时间点执行。','Grouped by plate. Shared source steps appear once. Follow the recorded source links and timing.')}</p><div class="wf-route">${links.join('')}</div></nav>`+boards.map((p,i)=>`<section id="plate-${p.plateType}" style="${i?'break-before:page;':''}margin-top:32px">${reportBody(p,t,dial,true)}</section>`).join('')
 }
 function documentHTML(s,t,dial,whole=false){
@@ -2787,7 +2831,7 @@ const wm_builder = (() => {
 const {recipePicker,sampleOf,bindRecipe} = wm_library;
 const {scopeFor,runWorkflow,pipeline,titles,stepName,typeName,makeStep,moveStep,sources,reference,relink,dhRef} = wm_work;
 const {reportBody,resultsBlock,reportCSS,stepRows,flowCSV,routes} = wm_record;
-const {plateKeys,densityMap,densityGroups,sizeOf,plateTitle,axes,ids,shapes,dragRange,groupWells,current,label,ranges} = wm_layout;
+const {usedWells,densityWells,ungroupedWells,plateKeys,densityMap,densityGroups,sizeOf,plateTitle,axes,ids,shapes,dragRange,groupWells,current,label,ranges} = wm_layout;
 const {trial} = wm_experiment;
 const {families,timeIn} = wm_math;
 const {icon,esc,vol,fmt,labels} = wm_ui;
@@ -2895,10 +2939,13 @@ function properties(s,x,i,t,prefs,entries){
 }
 
 function scopeForm(s,x,t){
- const n=sizeOf(s.plateType),allowed=groupWells(s)
+ const n=sizeOf(s.plateType),allowed=usedWells(s)
  if(x.type==='legacy')return '<p>'+ranges(x.fixed)+'</p>'
- const options=[['all',t('已填孔','Assigned')],['groups',t('按分组','By group')],['fixed',t('指定孔位','Pick wells')]]
+ const options=[['all',x.type==='seed'?t('全部已用孔','All used'):t('已分组孔','All grouped')],['density',t('已填密度','With density')],['groups',t('按分组','By group')],['fixed',t('指定孔位','Pick wells')]]
  let body=`<div class="wf-selector wf-wide">${options.map(([v,label])=>btn('scope',label,v,'',`aria-pressed="${x.scope===v}"`)).join('')}</div>`
+ if(x.scope==='density')body+=`<div class="wf-muted wf-wide">${t('按密度记录选孔，不受分组影响。包括填 0 的孔。','Includes all wells with a recorded density, even zero, regardless of group.')}</div>`
+ if(x.scope==='all'&&x.type!=='seed'&&ungroupedWells(s).length)body+=`<div class="wf-muted wf-wide">${t('仅有密度的未分组孔未计入。需要时选择「已填密度」或「指定孔位」。','Ungrouped wells are excluded. Choose With density or Pick wells to include them.')}</div>`
+ if(x.scope==='groups'&&allowed.length&&!groupWells(s).length)body+=`<div class="wf-muted wf-wide">${t('当前板还没有分组，可改用「已填密度」或「指定孔位」。','No groups assigned. Choose With density or Pick wells.')}</div>`
  if(!allowed.length)return body+`<div class="wf-wide">${btn('layout',t('返回布局填入孔位','Assign wells in Layout')+' →','','textBtn')}</div>`
  if(x.scope==='groups'){
    body+=`<div class="wf-groups wf-wide">${s.conditions.map(g=>{
@@ -2907,7 +2954,7 @@ function scopeForm(s,x,t){
    }).join('')}${btn('clear',t('重选','Clear'),'','textBtn')}</div>`
  }
  if(x.scope==='fixed'){
-   body+=`<div class="wf-mini wf-wide" style="--nw:${shapes[n][1]}">${ids(n).map(w=>btn('pick',w,w,'',`aria-pressed="${x.fixed.includes(w)}" ${allowed.includes(w)?'':'disabled'} style="--tag:${current(s)[w]?.color||'transparent'}"`)).join('')}</div>
+   body+=`<div class="wf-mini wf-wide" style="--nw:${shapes[n][1]}">${ids(n).map(w=>btn('pick',w,w,'',`aria-pressed="${x.fixed.includes(w)}" ${allowed.includes(w)?'':'disabled'} style="--tag:${current(s)[w]?.color||(densityMap(s)[w]!=null?'#acdad4':'transparent')}"`)).join('')}</div>
    <div class="wf-groups wf-wide">${btn('selection',t('沿用布局选区','Use layout selection'),'','textBtn')}${btn('relink',t('确认当前孔位','Confirm wells'),'','textBtn')}${btn('clear',t('重选','Clear'),'','textBtn')}</div>`
  }
  return body
@@ -2917,13 +2964,13 @@ function mountWorkflow({slot,s,library,stage,t,get,track,store,change,render,go,
  let idx=list.findIndex(x=>x.id===flow.focus);if(idx<0&&list.length)idx=0
  const x=list[idx],D=v=>slot.querySelector(v)
  const results=()=>runWorkflow(s,t,dial)
- const all=groupWells(s),n=sizeOf(s.plateType)
+ const all=usedWells(s),n=sizeOf(s.plateType)
  const row=(r)=>`<div draggable="true" class="wf-item ${r.i===idx?'active':''}" data-row="${r.i}">
  <button type="button" class="wf-jump" data-wf="focus" data-v="${r.i}" ${r.i===idx?'aria-current="step"':''}><b>${String(r.i+1).padStart(2,'0')}</b><span><strong>${esc(r.title)}</strong>
  <small>${esc([r.x.when,r.ref.all.length+t(' 孔',' wells'),r.error?t('待填写','Incomplete'):r.warnings.length?t('需核对','Review'):t('已计算','Ready')].filter(Boolean).join(' · '))}</small></span></button>
  <div>${btn('up','↑',r.i,'',`aria-label="${t('上移','Move up')} ${r.i+1}" ${r.i?'':'disabled'}`)}${btn('down','↓',r.i,'',`aria-label="${t('下移','Move down')} ${r.i+1}" ${r.i===list.length-1?'disabled':''}`)}</div></div>`
  const paletteButtons=Object.keys(titles).filter(k=>k!=='legacy'&&k!=='ph').map(k=>btn('add',icon(titles[k][2],17)+(k==='if'?'IF / Phalloidin':t(...titles[k])),k,'wf-tool','draggable="true"')).join('')
- const head=`<span class="wf-kicker">${esc(plateTitle(s))} · ${n}-WELL　 /　 ${all.length} ${t('个已填孔','assigned')}</span>`
+ const head=`<span class="wf-kicker">${esc(plateTitle(s))} · ${n}-WELL　 /　 ${all.length} ${t('个已用孔','used')}</span>`
  const pkey=x?.type==='ph'?'if':x?.type
  const custom=(k,title,max)=>`<label class="wf-field">${title}<div class="wf-box"><input type="text" data-f="@${k}" maxlength="${max}" placeholder="${k==='name'?typeName(x,t):t('可选','Optional')}" value="${esc(x[k])}"></div></label>`
  const edit=x?`<div class="wf-head"><h2>${icon(titles[x.type][2],20)}${idx+1}. ${typeName(x,t)}</h2><div>${btn('dup',icon('copy',16)+t('复制步骤','Duplicate'),'','textBtn')}${btn('del',icon('trash',17),'','textBtn p-danger',`aria-label="${t('删除步骤','Delete step')}"`)}</div></div>
@@ -2971,8 +3018,8 @@ function mountWorkflow({slot,s,library,stage,t,get,track,store,change,render,go,
    if(!Object.hasOwn(titles,k)||k==='legacy')return
    if(list.length>=250)return notify(t('已达到步骤上限','Step limit reached'))
    change(()=>{const next=makeStep(k,prefs)
-     if(k==='seed'&&Object.keys(densityMap(s)).length){next.d.densityMode='layout';if(next.d.kind==='blank')next.d.kind='split'}
-     if(['tx','drug'].includes(k)&&s.conditions.filter(g=>groupWells(s,g.id).length).length===1)next.groups=[current(s)[all[0]].conditionId]
+     if(k==='seed'&&densityWells(s).length){next.scope='density';next.d.densityMode='layout';if(next.d.kind==='blank')next.d.kind='split'}
+     if(['tx','drug'].includes(k)&&s.conditions.filter(g=>groupWells(s,g.id).length).length===1)next.groups=[current(s)[groupWells(s)[0]].conditionId]
      list.splice(at,0,next);flow.focus=next.id})
    anchors(true)
  }
@@ -3117,7 +3164,7 @@ const {flowCSV,documentHTML} = wm_record;
 const {mountWorkflow} = wm_builder;
 const {number} = wm_math;
 const {trial,stamp,planSeed,report} = wm_experiment;
-const {sizeOf,plateKeys,plateTitle,plateLabel,plateUsed,newPlate,dropPlate,referencedBy,densityMap,densityGroups,setDensity,wellTable,shapes,axes,ids,active,groupWells,removeCondition,setCondition,dragRange,designFile,distribute,transfer,ranges,rowsFor,well,current,label,fresh,palette,today,cleanDesign} = wm_layout;
+const {usedWells,ungroupedWells,densityWells,clearWells,sizeOf,plateKeys,plateTitle,plateLabel,plateUsed,newPlate,dropPlate,referencedBy,densityMap,densityGroups,setDensity,wellTable,shapes,axes,ids,active,groupWells,removeCondition,setCondition,dragRange,designFile,distribute,transfer,ranges,rowsFor,well,current,label,fresh,palette,today,cleanDesign} = wm_layout;
 const {plot,ink} = wm_plot;
 const {icon,esc,fmt} = wm_ui;
 const {asCSV} = wm_sheet;
@@ -3137,7 +3184,7 @@ function makePlanner({root,t,title,dialog,notify,get,set,send,back,importPresets
  let protectCache=false
  try{const cached=get('planner',null);if(cached)s=cleanDesign(cached)}catch{warning=protectCache=true}
  const modal=$('modal')
- const count=()=>groupWells(s).length
+ const count=()=>usedWells(s).length
  const chosen=()=>s.selectedWells
  const track=()=>{
    undo.push(JSON.stringify(s));if(undo.length>60)undo.shift();redo=[]
@@ -3157,7 +3204,7 @@ function makePlanner({root,t,title,dialog,notify,get,set,send,back,importPresets
  const tagFor=(id)=>plateTitle(s,id)+' · '+sizeOf(id)+t(' 孔','-well')
  function platesBar(){
    const keys=plateKeys(s)
-   const switcher=keys.map((id,i)=>cmd('board',`<b>${esc(plateTitle(s,id))}</b><small>${sizeOf(id)}${t(' 孔','-well')} · ${Object.keys(s.plates[id]).length}${t(' 已填',' assigned')}</small>`,'wm-tab',`data-i="${i}" aria-pressed="${id===s.plateType}" title="${esc(tagFor(id))}"`)).join('')
+   const switcher=keys.map((id,i)=>cmd('board',`<b>${esc(plateTitle(s,id))}</b><small>${sizeOf(id)}${t(' 孔','-well')} · ${usedWells(s,id).length}${t(' 已用',' used')}</small>`,'wm-tab',`data-i="${i}" aria-pressed="${id===s.plateType}" title="${esc(tagFor(id))}"`)).join('')
    return `<div class="wm-plates"><div class="wm-tabs">${switcher}</div><div class="wm-actions">${cmd('newPlate',icon('plus',16)+t('添加孔板','Add plate'),'pbtn wm-accent')}${cmd('dupPlate',icon('copy',15)+t('复制板','Duplicate'),'textBtn')}${cmd('editPlate',t('管理','Manage'),'textBtn')}</div></div>`
  }
  function plateForm(mode,format=num()){
@@ -3188,17 +3235,17 @@ function makePlanner({root,t,title,dialog,notify,get,set,send,back,importPresets
    }
  }
  function densityForm(){
-   const wells=chosen().slice(),newWells=wells.filter(w=>!current(s)[w]),values=densityGroups(s,wells)
+   const wells=chosen().slice(),values=densityGroups(s,wells)
    if(!wells.length)return
    const preset=values.length===1?values[0][0]??'':''
    const save=value=>{
      modal.close()
-     change(()=>{setDensity(s,wells,value);s.selectedWells=[];showDensity=true})
+     change(()=>{setDensity(s,wells,value);s.selectedWells=[];showDensity=densityWells(s).length>0})
    }
    form(t('接种密度','Seeding density'),`<b>${esc(tagFor(s.plateType))} · ${ranges(wells)}</b>
    ${input('density',t('每孔细胞数','Cells per well')+' · cells/well',String(preset))}
    <p>${t('填写整数，0 表示仅加培养基。清除记录后该孔恢复为未填，保留条件。','Enter a whole number. Zero means medium only. Clearing a value keeps its group.')}</p>
-   ${newWells.length?`<p>${t('保存时，未分组的孔将填入当前条件','Unassigned wells will join the active group')} <b>${esc(label(active(s)))}</b> · ${ranges(newWells)}</p>`:''}
+   <p>${t('密度单独保存，不会添加或修改实验条件。','Densities are saved independently. Group assignments stay unchanged.')}</p>
    ${values.some(([v])=>v!=null)?`<button type="button" class="link p-danger" id="wmClearDensity">${t('仅清除所选孔的密度','Clear density only')}</button>`:''}`,()=>{
      const raw=val('density'),v=Number(raw)
      if(!/^\d+(?:\.\d+)?(?:e\+?\d+)?$/i.test(raw)||!Number.isSafeInteger(v)||v<0||v>1e12)return $('pErr').textContent=t('请输入 0 到 10¹² 之间的整数。','Enter a whole number from 0 to 10¹².')
@@ -3207,10 +3254,38 @@ function makePlanner({root,t,title,dialog,notify,get,set,send,back,importPresets
    if($('wmClearDensity'))$('wmClearDensity').onclick=()=>save(null)
    $('q-density').select()
  }
- function densityStrip(){
-   const has=Object.keys(densityMap(s)).length
-   if(!has&&!showDensity)return ''
-   return `<div class="wm-denbar">${cmd('densityView',showDensity?t('查看条件','Show groups'):t('查看密度','Show densities'),'textBtn')}<span>cells/well</span>${densityGroups(s).map(([v,ws],i)=>cmd('densitySelect',`${v??t('未填','Missing')} <em>× ${ws.length}</em>`,'wm-badge',`data-i="${i}" title="${ranges(ws)}"`)).join('')}</div>`
+ function densityColors(){
+   const levels=densityGroups(s).map(([v])=>v).filter(v=>v>0)
+   const scale=['#D4F4EE','#A2E3D7','#65C9BD','#25A79F','#0B817E','#09615F','#07454B']
+   const colors=new Map([[0,'#DAE0EB'],[null,'#F2F5F7']])
+   levels.forEach((v,i)=>colors.set(v,scale[levels.length===1?2:Math.round(i*6/(levels.length-1))]))
+   return colors
+ }
+ function densityStrip(colors){
+   const missingGroup=ungroupedWells(s)
+   const count=densityWells(s).length
+   return `<div class="wm-denbar">
+   <div class="wm-modes">${cmd('showGroups',t('条件','Groups')+' · '+groupWells(s).length,'',`aria-pressed="${!showDensity}"`)}${cmd('showDensity',t('密度','Density')+' · '+count,'',`aria-pressed="${showDensity}"`)}</div>
+   ${showDensity?'<span>cells/well</span>'+densityGroups(s).map(([v,ws],i)=>cmd('densitySelect',`<i style="background:${colors.get(v)}"></i>${v??t('未填','Missing')} <em>× ${ws.length}</em>`,'wm-badge',`data-i="${i}" title="${ranges(ws)}"`)).join(''):''}
+   ${!showDensity&&missingGroup.length?cmd('ungrouped',t('仅密度 · 未分组','Density only · ungrouped')+' × '+missingGroup.length,'wm-badge wm-unassigned',`title="${ranges(missingGroup)}"`):''}
+   </div>`
+ }
+ function clearDialog(entire=false){
+   const wells=entire?usedWells(s):chosen().filter(w=>current(s)[w]||densityMap(s)[w]!=null)
+   if(!wells.length)return notify(t('所选孔没有记录。','No records on these wells.'))
+   const groups=wells.filter(w=>current(s)[w]).length,dens=wells.filter(w=>densityMap(s)[w]!=null).length
+   dialog(entire?t('清除整板记录','Clear plate records'):t('清除所选记录','Clear selected records'),`<div class="p-stack"><b>${esc(tagFor(s.plateType))} · ${ranges(wells)}</b>
+   <p>${t('选择要清除的内容。可以撤销。','Choose what to clear. You can undo this action.')}</p>
+   ${groups?cmd('condition',t('仅清除条件','Clear groups only')+' · '+groups,'secondary'):''}
+   ${dens?cmd('density',t('仅清除密度','Clear densities only')+' · '+dens,'secondary'):''}
+   ${groups&&dens?cmd('both',t('同时清除条件和密度','Clear groups and densities'),'pbtn p-danger'):''}
+   <button class="textBtn" data-action="close">${t('取消','Cancel')}</button></div>`)
+   modal.querySelector('.p-stack').onclick=e=>{
+     const field=e.target.closest('[data-pp]')?.dataset.pp
+     if(!field)return
+     modal.close()
+     change(()=>{clearWells(s,wells,field);s.selectedWells=[];showDensity=field==='condition'&&densityWells(s).length>0})
+   }
  }
  function densityCell(v){
    const short=v===undefined?'–':v&&v%1000000===0?v/1000000+'M':v&&v>=1000&&v%100===0?v/1000+'k':String(v)
@@ -3259,19 +3334,22 @@ function makePlanner({root,t,title,dialog,notify,get,set,send,back,importPresets
    document.querySelectorAll('#art .well').forEach((g,i)=>{
      const [a,b]=rowCol()
      const x=Math.floor(i/b),y=i%b
-     const color=x<a&&y<b?current(s)['ABCDEFGH'[x]+(y+1)]?.color:null
+     const w='ABCDEFGH'[x]+(y+1),color=x<a&&y<b?current(s)[w]?.color||(densityMap(s)[w]!=null?'#94b8c3':null):null
      g.classList.toggle('on',!!color)
      g.querySelector('.fill').style.fill=color||''
    })
  }
  function render(){
    open=true;drag=null
-   const n=num(), [r,c]=rowCol(),cnt=count()
+   const n=num(), [r,c]=rowCol(),cnt=count(),colors=densityColors()
    const axis=(value,text)=>cmd('axis',text,'p-axis',`data-ax="${value}" aria-label="${value==='*'?t('全选','Select all'):t('选择','Select ')+text}"`)
    const grid=axes(n).map(a=>axis(a,a)+Array.from({length:c},(_,i)=>{
      const pos=a+(i+1),g=current(s)[pos],j=g?s.conditions.findIndex(x=>x.id===g.conditionId)+1:''
-     const den=densityMap(s)[pos],txt=pos+' · '+(g?label(g):t('空孔','Empty'))+(den!=null?' · '+den+' cells/well':'')
-     return `<button type="button" data-pos="${pos}" class="p-well ${g?'used':''}" aria-label="${esc(txt)}" title="${esc(txt)}" style="${g?'--pc:'+g.color+';--fg:'+ink(g.color):''}"><span>${pos}</span>${g&&showDensity?densityCell(den):g&&s.showLabels?`<b>${esc(g.name||'–')}</b><small>${esc(g.timePoint)}</small><i>${j}</i>`:''}</button>`
+     const den=densityMap(s)[pos],used=!!g||den!=null
+     const txt=pos+' · '+(g?label(g):used?t('未分组','Ungrouped'):t('空孔','Empty'))+(den!=null?' · '+den+' cells/well':'')
+     const color=showDensity?colors.get(den??null):g?.color||'#e2eff2'
+     const content=used&&showDensity?densityCell(den):!g&&used?'<strong class="wm-loose">◇</strong>':g&&s.showLabels?`<b>${esc(g.name||'–')}</b><small>${esc(g.timePoint)}</small><i>${j}</i>`:''
+     return `<button type="button" data-pos="${pos}" class="p-well ${used?'used':''} ${!g&&used&&!showDensity?'wm-unassigned':''}" aria-label="${esc(txt)}" title="${esc(txt)}" style="${used?'--pc:'+color+';--fg:'+ink(color):''}"><span>${pos}</span>${content}</button>`
    }).join('')).join('')
    root.innerHTML=`<div class="p-top card">
     <div class="p-types" ${plateKeys(s).length>1?'hidden':''}>${Object.keys(shapes).map(k=>cmd('size',k,'',`data-n="${k}" aria-label="${k+t(' 孔板','-well')}" aria-pressed="${n===k}"`)).join('')}</div>
@@ -3286,16 +3364,16 @@ function makePlanner({root,t,title,dialog,notify,get,set,send,back,importPresets
    ${platesBar()}
    <section class="card p-board">
     <div class="p-row p-boardhead"><h2>${icon('grid',22)}${t('孔板布局','Plate layout')}</h2>
-    <div class="p-meta"><b>${cnt}</b> / ${n} ${t('已填','filled')}</div>
+    <div class="p-meta"><b>${cnt}</b> / ${n} ${t('已用','used')}</div>
     <div class="p-meter"><span style="width:${cnt/n*100}%"></span></div>
     <span class="p-spacer"></span>
     ${cmd('view',icon('parameters',18)+t('显示','View'),'link')}</div>
     <div class="p-row p-legend">${s.conditions.map((g,i)=>cmd('pick',`<span style="background:${g.color};color:${ink(g.color)}">${i+1}</span><b>${esc(g.name||'–')}</b> <em>${groupWells(s,g.id).length}</em>`,'p-chip',`data-i="${i}" aria-pressed="${s.activeConditionId===g.id}" title="${esc(label(g))}"`)).join('')}${cmd('add',icon('plus',17)+t('条件','Group'),'pbtn p-dash')}</div>
-    ${densityStrip()}
+    ${densityStrip(colors)}
     <div class="p-scroll ${zoom?'p-zoom':''}"><div id="pGrid" class="p-grid ${showDensity?'wm-den-grid':''} ${s.compact?'p-compact':''}" data-size="${n}" style="--cols:${c}" role="group" aria-label="${t('选择孔位','Select wells')}">${axis('*','⊞')}${Array.from({length:c},(_,i)=>axis(i+1,i+1)).join('')}${grid}</div></div>
     <div class="p-row p-selection"><b id="pCount"></b><span id="pRanges"></span>${cmd('deselect',t('取消选择','Deselect'),'textBtn')}</div>
-    <div class="p-row p-fill">${cmd('fill',icon('check',18)+t('填入选中孔','Fill selected'),'primary','id="pApply"')}${cmd('density',t('接种密度','Set density'),'pbtn wm-accent','id="wmDen"')}${cmd('clear',t('清除所选','Clear wells'),'pbtn','id="pClear"')}${cmd('repeat',t('批量填充','Batch fill'),'pbtn')}</div>
-    <p class="p-muted p-tips">${t('从未选孔拖动可选中区域，从已选孔拖动可取消选择。点击行列标可整行、整列切换。','Drag from an unselected well to select a region, or from a selected well to deselect it. Tap a row or column header to toggle it.')}</p>
+    <div class="p-row p-fill">${cmd('fill',icon('check',18)+t('填入条件','Set group'),'primary','id="pApply"')}${cmd('density',t('接种密度','Set density'),'pbtn wm-accent','id="wmDen"')}${cmd('clear',t('清除…','Clear…'),'pbtn','id="pClear"')}${cmd('repeat',t('批量填充','Batch fill'),'pbtn')}</div>
+    <p class="p-muted p-tips">${t('选孔后可分别填条件和密度，先填哪项都可以。从已选孔拖动可取消选择。','Set groups and densities separately in either order. Drag from a selected well to deselect a region.')}</p>
    </section>
    <div class="p-side">
    <section class="card p-groups">
@@ -3304,11 +3382,11 @@ function makePlanner({root,t,title,dialog,notify,get,set,send,back,importPresets
      const wells=groupWells(s,g.id)
      return `<div class="p-group ${s.activeConditionId===g.id?'hot':''}"><button type="button" class="p-group-key" data-pp="pick" data-i="${i}" aria-pressed="${s.activeConditionId===g.id}"><span class="p-number" style="background:${g.color};color:${ink(g.color)}">${i+1}</span><span class="p-name"><strong>${esc(g.name||'–')}</strong><small>${esc([g.treatment,g.timePoint].filter(Boolean).join(' · ')||ranges(wells)||t('未分配','Unassigned'))}</small></span><b>${wells.length}</b></button>${cmd('edit',t('编辑','Edit'),'textBtn',`data-i="${i}" aria-label="${t('编辑','Edit ')+esc(g.name)}"`)}</div>`
     }).join('')}</div>
-    <div class="p-row p-fns">${cmd('copy',icon('copy',16)+t('复制条件','Duplicate'),'link')}${cmd('pickgroup',t('选择同组孔','Select group'),'link',groupWells(s,s.activeConditionId).length?'':'disabled')}<span class="p-spacer"></span>${cmd('wipe',t('清空整板','Clear plate'),'link p-danger',cnt?'':'disabled')}</div>
+    <div class="p-row p-fns">${cmd('copy',icon('copy',16)+t('复制条件','Duplicate'),'link')}${cmd('pickgroup',t('选择同组孔','Select group'),'link',groupWells(s,s.activeConditionId).length?'':'disabled')}<span class="p-spacer"></span>${cmd('wipe',t('整板清除…','Clear plate…'),'link p-danger',cnt?'':'disabled')}</div>
    </section>
    <section class="card p-flow">
    <h2>${icon('results',20)}${t('实验流程','Workflow')}</h2>
-   <p class="p-muted">${t('按已填孔或条件添加步骤。每块板的布局与流程独立，条件定义共用。','Add steps by group or assigned wells. Each plate has its own layout and workflow. Group definitions are shared.')}</p>
+   <p class="p-muted">${t('可以先种板，之后再分组。每块板的布局与流程独立，条件定义共用。','Seed first and assign groups later if needed. Each plate has its own layout and workflow. Group definitions are shared.')}</p>
    ${cmd('stage',t('编排步骤','Build workflow')+' →','primary','data-i="1"')}</section>
    </div>
    <div class="p-bottom"><span id="pSave"></span><span>Plate Planner · Aneko</span></div>`
@@ -3400,13 +3478,12 @@ function makePlanner({root,t,title,dialog,notify,get,set,send,back,importPresets
    const different=pairs.filter(([w,c])=>current(s)[w]&&current(s)[w].conditionId!==c?.id)
    const run=()=>change(()=>{
      for(const [w,c] of pairs){
-       if(current(s)[w]?.conditionId!==c?.id)delete trial(s).seed[w]
-       if(c)current(s)[w]=well(c)
-       else {delete current(s)[w];setDensity(s,[w],null)}
+       if(current(s)[w]?.conditionId!==c.id)delete trial(s).seed[w]
+       current(s)[w]=well(c)
      }
-     s.selectedWells=[]
+     s.selectedWells=[];showDensity=false
    })
-   if(different.length)ask(t('更新已有孔位？','Update assigned wells?'),ranges(different.map(([w])=>w))+t(' 的条件将更新。清空孔位时也会清除密度，重新分组保留密度。请复核固定孔。',' will change. Clearing wells removes densities. Reassigning keeps them. Review fixed wells.'),t('确认更新','Update'),run)
+   if(different.length)ask(t('更改条件？','Change groups?'),ranges(different.map(([w])=>w))+t(' 将重新分组，原有接种密度保留。请复核固定孔。',' will be reassigned. Densities stay unchanged. Review fixed wells.'),t('确认更新','Update'),run)
    else run()
  }
  function condition(g,copy=false){
@@ -3426,8 +3503,7 @@ function makePlanner({root,t,title,dialog,notify,get,set,send,back,importPresets
    $('pForm').onclick=e=>{
      if(e.target.dataset.swatch)$('q-color').value=e.target.dataset.swatch
      if(e.target.dataset.pp==='duplicate')condition(g,true)
-     if(e.target.dataset.pp==='deletecond')ask(t('删除条件？','Delete condition?'),t('同时清除此条件在所有孔板上的孔位与密度记录。','Also clear related wells and densities on every plate. Review related steps.'),t('删除','Delete'),()=>change(()=>{
-       for(const [n,plate] of Object.entries(s.plates))for(const [w,z] of Object.entries(plate))if(z.conditionId===g.id&&s.flow[n])delete s.flow[n].seed[w]
+     if(e.target.dataset.pp==='deletecond')ask(t('删除条件？','Delete condition?'),t('所有板上使用这个条件的孔将取消分组。接种密度保留。','Remove this group from every plate. Keep recorded densities. Review related steps.'),t('删除','Delete'),()=>change(()=>{
        removeCondition(s,g.id)
      }))
    }
@@ -3440,7 +3516,7 @@ function makePlanner({root,t,title,dialog,notify,get,set,send,back,importPresets
    <label for="pStart">${t('起点','Start')}</label><select id="pStart">${anchor?option(anchor,anchor):''}${option('',t('板首','Beginning of plate'))}</select>
    ${toggleField('vertical',t('按列填充，默认按行','Fill by column instead of row'),false)}
    ${Number(num())>=24?toggleField('inside',t('跳过外圈','Skip outer wells'),false):''}
-   ${toggleField('skip',t('跳过已填孔','Skip assigned wells'),true)}</div>`,()=>{
+   ${toggleField('skip',t('跳过已分组的孔','Skip grouped wells'),true)}</div>`,()=>{
      const k=$('pRepeatMode').value
      const pairs=['row','col'].includes(k)?ids(num()).filter(w=>k==='row'?w[0]===anchor[0]:w.slice(1)===anchor.slice(1)).map(w=>[w,active(s)]):distribute(s,k==='each'?s.conditions:[active(s)],number(val('reps')),checked('vertical'),!!$('p-inside')?.checked,$('pStart').value,checked('skip'))
      if(!pairs)return $('pErr').textContent=t('起点无效、重复数无效或孔位不足，没有填入。','Check start position, replicate count and available space. Nothing was filled.')
@@ -3524,15 +3600,16 @@ function makePlanner({root,t,title,dialog,notify,get,set,send,back,importPresets
    }
    if(['editPlate','newPlate','dupPlate'].includes(pp))return plateForm(pp)
    if(pp==='density')return densityForm()
-   if(pp==='densityView'){showDensity=!showDensity;return render()}
+   if(pp==='showGroups'||pp==='showDensity'){showDensity=pp==='showDensity';return render()}
+   if(pp==='ungrouped')return select(ungroupedWells(s))
    if(pp==='densitySelect')return select(densityGroups(s)[Number(i)][1])
    if(pp==='allExports')return exportsDialog()
    if(pp==='undo'||pp==='redo')return pp==='undo'?restore(undo,redo):restore(redo,undo)
-   if(pp==='pick'){s.activeConditionId=s.conditions[i].id;store();return render()}
+   if(pp==='pick'){showDensity=false;s.activeConditionId=s.conditions[i].id;store();return render()}
    if(pp==='deselect')return select([])
    if(pp==='pickgroup')return select(groupWells(s,s.activeConditionId))
-   if(pp==='fill'||pp==='clear')return assign(chosen().map(w=>[w,pp==='fill'?active(s):null]))
-   if(pp==='wipe')return assign(groupWells(s).map(w=>[w,null]))
+   if(pp==='fill')return assign(chosen().map(w=>[w,active(s)]))
+   if(pp==='clear'||pp==='wipe')return clearDialog(pp==='wipe')
    if(pp==='add'||pp==='edit'||pp==='copy')return condition(pp==='add'?null:pp==='copy'?active(s):s.conditions[i],pp==='copy')
    if(pp==='project')return project()
    if(pp==='repeat')return repeat()
@@ -3714,7 +3791,7 @@ function guide(){
   const items=[
     [t('实验工作站','Experiment workflow'),t('先选板型和条件，选孔并填入。编排步骤时可点击添加、拖动排序，也可用上下箭头调整。按组步骤跟随布板，固定孔变更后需复核。实验清单可打印、导出 HTML 或 CSV，完整设计 JSON 可重新编辑。快捷计算独立使用。','Assign groups to wells. Add steps, then drag or use arrows to reorder. Groups follow the layout. Recheck fixed wells after changes. Print or export HTML and CSV. Save JSON to edit later. Quick tools are standalone.')],
     [t('多块孔板','Multiple plates'),t('用「添加孔板」混用不同规格，或用「复制板」复用布局。点板名切换。在「导出」下载全部孔板清单与逐孔数据。','Add plates of any supported format, or duplicate a layout. Select a plate by name. Export the full set of run sheets or well data from Export.')],
-    [t('按孔位记录接种密度','Record densities by well'),t('选孔后点「接种密度」。0 表示只加培养基，未填表示未知。已记录密度时，新建接种步骤会默认分批计算，每批单独加预留。原有步骤可在「接种密度来源」切换。','Select wells and choose Set density. Zero means medium only. A missing entry is unknown. New seeding steps use recorded densities when available and apply extras per batch. Switch existing steps under Seeding density source.')],
+    [t('按孔位记录接种密度','Record densities by well'),t('条件与密度独立，选孔后可直接点「接种密度」。0 表示只加培养基，未填表示未知。已记录密度时，新建接种步骤会默认分批计算，每批单独加预留。原有步骤可在「接种密度来源」切换。','Select wells and choose Set density with or without a group. Zero means medium only. A missing entry is unknown. New seeding steps use recorded densities when available and apply extras per batch. Switch existing steps under Seeding density source.')],
     [t('包埋与转染','Encapsulation and transfection'),t('6 孔与 96 孔可主动载入厂家示例。包埋可直接作为首步。凝胶和覆盖液分开记录，转染按整孔换液计算。同一批液对应一个配方，多个配方请复制步骤分别选组。','For 6 and 96 wells, load manufacturer examples on demand. Encapsulation can be the first step. Gel and overlay stay separate. Transfection replaces medium. Duplicate a step for each distinct recipe.')],
     [t('试剂库','Reagent library'),t('按板记录细胞系与传代数。关联培养基与 IF 缓冲液后，点击清单内名称即可查看版本。配方明细单独保存在本机试剂库，请另行备份。','Record cell line and passage per plate. Select medium and IF buffers and click their names to view linked revisions. Back up the local library separately from the design.')],
     [t('个人预设','Personal presets'),t('从我的配方导入本机预设。共用电脑上的同一个浏览器配置文件会共享本地数据。','Import presets in My recipes. People using the same browser profile can see its saved data.')],
