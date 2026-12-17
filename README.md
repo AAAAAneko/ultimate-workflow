@@ -36,6 +36,8 @@ Plan a plate and build a run sheet for the wells you actually use. A workflow ca
 ## Selection, timing and staining
 
 - Drag from an unselected well to add a rectangle. Start on a selected well to remove a rectangle. This changes the selection only. It preserves the assigned groups. The same gesture works in **Pick wells** for used wells. On touchscreens use the normal plate view for dragging. Zoomed view uses touch for panning.
+- **Live Cell Staining** groups the stock and final in-well concentrations under **Calcein AM** and **DRAQ5**. The calculation accounts for retained dye-free liquid.
+- In the workflow and Quick tools, select a unit with a down arrow to change it. Fixed units have no arrow.
 - **alamarBlue → Incubation time** is optional. Enter a duration in hours or minutes. Changing the unit converts the value. It appears on the run sheet and in quick calculations without changing the mix or scheduling later steps.
 - **IF** shows three options at the top of the editor and in Quick tools. Select **Antibodies**, **Phalloidin** or **Both**. For Phalloidin alone, select LunaGel or 2D to load the corresponding dilution. DAPI is optional. Fluorescent Phalloidin labels F-actin directly without a secondary antibody. The imaging channel is recorded separately from dye identity. A warning appears if Phalloidin and an antibody use the same selected channel. Choose both for the same sample wells and time point. Primary antibodies, secondaries, Phalloidin and DAPI each have their own preparation table. DAPI is counted once. Secondary-only controls contribute to secondary and DAPI totals only. Add separate steps for different wells or times.
 
@@ -62,7 +64,7 @@ Choose **Sample and medium** for the current plate. Record the cell line and pas
 - Only wells in the selected scope count. Each step has its own extra allowance and pipette minimum. For a cell suspension, stock volume in µL equals cells per well × batch wells × 1,000 ÷ measured cells/mL. Top-up volume equals final volume minus suspension dose.
 - Liquid volume follows the order of steps on each well. Medium and gel remain separate. If selected wells have different or unknown liquid volumes, split them or enter a measured starting volume for an addition. A question mark means no volume can be inferred.
 - **Drug treatment** supports full replacement and addition to existing drug-free medium. For an addition, fresh volume equals final minus existing volume. The fresh solution concentration is final concentration × final volume ÷ fresh volume. Use a separate step for each recipe.
-- **alamarBlue** distinguishes percentage relative to existing medium from percentage of final volume. **Dual stain** accounts for retained dye-free liquid. **IF antibodies** and **Phalloidin** keep DAPI separate. Use **Quick tools** for stand-alone calculations, including IF by final volume.
+- **alamarBlue** distinguishes percentage relative to existing medium from percentage of final volume. **IF antibodies** and **Phalloidin** keep DAPI separate. Use **Quick tools** for stand-alone calculations, including IF by final volume.
 - **DharmaFECT** and **LunaGel** offer editable manufacturer examples for 6 and 96 wells only. Click **Load example** to use them. A dose, cell count, exposure setting or stiffness is never inferred from a cell type. Other plate formats use manual inputs.
 - **Transfection** calculates a forward-transfection medium replacement. The two tube subtotals include their respective stocks. Both are subtracted from the final volume to determine the remaining complete medium. Set the actual reagent dose and duration yourself. The 24 h and 48 h buttons are shortcuts. The entered time is recorded without scheduling the next step.
 - **Encapsulation** distinguishes a pellet with no residual liquid, a single-cell suspension and preformed spheroids. Sample liquid displaces part of the final gel. Extra wells increase premix and overlay, while the spheroid count and carryover reflect actual wells. For LunaGel, the calculator splits the remaining volume by the entered ratio and shows the resulting ECM strength. Direct suspension and carryover are volume estimates. Target stiffness is a label in kPa. Crosslinking settings are separate notes.
@@ -83,11 +85,11 @@ Manufacturer examples were transcribed from the Dharmacon *DharmaFECT siRNA tran
 ## 中文使用说明
 
 1. 在「孔板布局」选 6、24、48 或 96 孔，点击或拖选孔位。可单独填写「接种密度」或「填入条件」，也可先后记录两项。每块板单独保留布局与流程，共用条件定义和项目信息。
-2. 在「编排步骤」只添加本次要做的操作。可以只接种、只包埋，或为不同组分别安排转染、药物处理和检测。按组选择会跟随布局重算。点「复制步骤」后重新选组，适合设置不同的处理时长、剂量或目标刚度。电脑可以拖动排序，手机可用上下箭头。
+2. 在「编排步骤」只添加本次要做的操作。「活细胞染色」按 Calcein AM 和 DRAQ5 分组，每组分别填写起始浓度和孔内终浓度。工作流和快捷计算中，点击带向下箭头的单位即可切换。可以只接种、只包埋，或为不同组分别安排转染、药物处理和检测。按组选择会跟随布局重算。点「复制步骤」后重新选组，适合设置不同的处理时长、剂量或目标刚度。电脑可以拖动排序，手机可用上下箭头。
 3. 在 6 孔和 96 孔的转染或 LunaGel 步骤里，点击「载入示例」才会填入厂家参考值，之后均可编辑。时长可选 24 h、48 h 或手填。包埋按细胞沉淀、单细胞悬液、球体分别计算。目标刚度与交联记录分开填写。Collagen I 与 Matrigel 只按输入的批次浓度和体积核算。
 4. 如需在 KD 后转板，先填写来源板上的转染步骤，再添加或切换目标板、布板，在接种或包埋步骤的「细胞来源」中选前面的步骤。回收后重新计数，原孔液量不会带到新板。清单会附上关联的上游步骤。
 5. 「实验清单」可选中文或英文，支持复制、下载 HTML 和 CSV、打印或另存 PDF。手填内容保留原文。需要日后修改时，导出「可编辑 JSON」。同一个实验的所有孔板共用一份设计文件。
-6. 在「快捷计算」填写参数后，点「个人预设 → 将快捷计算参数存为预设」，核对后保存到此浏览器。空白项保留先前的预设值。也可从「我的配方 → 个人预设 → 导入个人预设」选择自己的 JSON，核对后点击「导入到此浏览器」。新步骤会自动使用对应预设，已建步骤可点「重填个人预设」。预设可保存 Calcein AM 和 DRAQ5 的起始浓度、孔内终浓度和单位，以及 Phalloidin 成像通道。旧文件仍可导入。已启用预设时可以只更新双染和文件中提供的 Phalloidin 通道，保留其余本机设置。不同浏览器和手机需要分别导入。公开仓库请勿上传个人文件。
+6. 在「快捷计算」填写参数后，点「个人预设 → 将快捷计算参数存为预设」，核对后保存到此浏览器。空白项保留先前的预设值。也可从「我的配方 → 个人预设 → 导入个人预设」选择自己的 JSON，核对后点击「导入到此浏览器」。新步骤会自动使用对应预设，已建步骤可点「重填个人预设」。预设可保存 Calcein AM 和 DRAQ5 的起始浓度、孔内终浓度和单位，以及 Phalloidin 成像通道。旧文件仍可导入。已启用预设时可以只更新活细胞染色预设和文件中提供的 Phalloidin 通道，保留其余本机设置。不同浏览器和手机需要分别导入。公开仓库请勿上传个人文件。
 
 ### 一次实验使用多块板
 
