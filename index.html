@@ -151,12 +151,15 @@ h3{font-size:1rem}
 .notice button{color:#97f4e7;margin-left:8px}
 dialog{color:inherit;width:min(510px,92vw);max-height:85dvh;padding:0;box-shadow:0 25px 70px #082a4936}
 dialog::backdrop{background:#0b253c55;backdrop-filter:blur(3px)}
-dialog .panelHead{position:sticky;top:0;background:#fff;border-bottom:1px solid var(--line);padding:0 20px 0 var(--pad);min-height:64px}
+dialog .panelHead{position:sticky;top:0;z-index:1;background:#fff;border-bottom:1px solid var(--line);padding:0 20px 0 var(--pad);min-height:64px}
 .dialogBody{padding:22px var(--pad) 27px;overflow-wrap:anywhere}
 .dialogBody h3{margin-top:20px}.dialogBody h3:first-child{margin-top:0}
 .dialogBody p{font-size:.96rem;line-height:1.7;margin-top:8px;color:#516677}
 .dialogBody p:first-child{margin:0}
 .dialogBody p+.primary{margin-top:20px;width:100%}
+.pref-actions{position:sticky;bottom:0;margin:0 calc(-1 * var(--pad)) -27px;padding:12px var(--pad) 16px;background:white;border-top:1px solid var(--line);box-shadow:0 -8px 14px #19354407}
+.pref-actions button{white-space:normal;line-height:1.4;min-height:44px;padding:8px 10px}
+@media(max-height:520px){.pref-actions{position:static}}
 .x{width:40px;flex-shrink:0}
 .savedRow{border-bottom:1px solid var(--line);padding-block:6px}
 .openSaved{flex:1;align-items:flex-start;text-align:left;flex-direction:column;gap:5px;padding-block:7px;min-width:0}
@@ -748,12 +751,17 @@ body[data-mode=plan] .tabs{display:none}
 body[data-mode=if] .metrics.wm-four,.wf-result .metrics.wm-four{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:15px}
 .wm-four>div:nth-child(3){border-left:0}
 .wm-duration{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#e9f6f3;color:#085951;border-left:3px solid #007e73;border-radius:6px;margin:10px 0;padding:9px 13px}
-.wf-tool[data-v=if]{font-size:.86rem}
+.ph-setup{display:grid;grid-template-columns:1fr auto;gap:6px 12px;align-items:center;background:#f1f8f8;padding:12px 14px;border-radius:10px;color:#264950;font-size:.9rem}
+.ph-setup select{border:1px solid #b9d2d4;background:white;border-radius:7px;min-height:38px;padding:5px 9px;max-width:135px}
+.ph-setup>span{grid-column:1/-1;line-height:1.5;font-size:.86rem}
+.ph-setup>label{margin:0}
+.wf-edit .ifPanel{padding:4px;background:#f1f5f6;border-radius:12px;gap:4px}
+.wf-edit .ifPanel .choice[aria-pressed=false]{border-color:transparent;background:transparent;color:#355064}
+.wf-edit .ifPanel .choice[aria-pressed=false]:hover{background:#dfefef}
 .ifPanel .choice{min-height:42px;white-space:normal}
 .ifPanel .choice:nth-child(2){flex:1.22}
 @media(max-width:385px){
- .ifPanel .choice,.wf-tool[data-v=if]{font-size:.78rem}
- .wf-tool[data-v=if]{gap:4px}
+ .ifPanel .choice{font-size:.78rem}
 }
 
 /* Plate navigation and per-well records */
@@ -853,7 +861,7 @@ function blank(mode) {
   switch(mode){
     case 'seed':return {...shared,stock:'',example:false,density:'',kind:'split',dose:''}
     case 'stain':return {...shared,wells:'',cal:'',calU:'mM',calT:'',calTU:'µM',dra:'',draU:'mM',draT:'',draTU:'µM',left:'0'}
-    case 'if':return {...shared,wells:'',panel:'antibody',culture:'LunaGel',phGel:'',ph2D:'',
+    case 'if':return {...shared,wells:'',panel:'antibody',culture:'LunaGel',phGel:'',ph2D:'',phChannel:'',
       phTotal:'',phTotalU:'µL',phVol:'',phDapi:'yes',targets:'both',secVol:'',controls:'0',ki:'',pax:'',
       basis:'volume',pTotal:'',sTotal:'',dTotal:'',pTotalU:'µL',sTotalU:'µL',dTotalU:'µL',
       dapi:'',dapiVol:'',kiSec:'r647',paxSec:'m488',m488:'',m647:'',r488:'',r647:''}
@@ -1111,11 +1119,11 @@ const fmt=x=>Number.isFinite(x)?(Math.abs(x)>0 && Math.abs(x)<0.0001||Math.abs(x
 const vol=x=>fmt(x)+' µL'
 const modes=['plan','seed','stain','if','blue','dilute']
 const names={plan:['孔板规划','Plate planner'],
-  if:['IF 免疫荧光','IF staining'],
+  if:['IF','Antibodies & stains'],
   seed:['细胞接种','Cell seeding'], stain:['双染配液','Calcein AM + DRAQ5'],blue:['alamarBlue','Working solution'],dilute:['通用稀释','Reagent dilution']
 }
 const labels={
-  panel:['染色项目','Staining panel'],culture:['培养条件','Culture format'],phDapi:['DAPI 单独配制','Separate DAPI mix'],
+  panel:['染色项目','Staining panel'],phChannel:['Phalloidin 成像通道','Phalloidin channel'],culture:['培养条件','Culture format'],phDapi:['DAPI 单独配制','Separate DAPI mix'],
   phGel:['LunaGel 稀释倍数','LunaGel dilution'],ph2D:['2D 稀释倍数','2D dilution'],
   phTotal:['Phalloidin 终体积','Phalloidin volume'],phVol:['每孔 Phalloidin 液','Phalloidin / well'],
   pTotal:['一抗终体积','Primary volume'],sTotal:['二抗终体积','Secondary volume'],dTotal:['DAPI 终体积','DAPI volume'],
@@ -1293,11 +1301,26 @@ const unitName=s=>s.dye+' anti-'+s.host
 const secName=k=>Object.hasOwn(secondaries,k)?unitName(secondaries[k]):''
 const targetName=d=>d.panel==='phalloidin'?'Phalloidin · '+d.culture:idsFor(d.targets).map(k=>primaries[k].name).join(' + ')+(d.panel==='combined'?' + Phalloidin':'')
 const volumeKeys=d=>d.panel==='phalloidin'?['phTotal',...(d.phDapi==='yes'?['dTotal']:[])]:['pTotal','sTotal',...(d.panel==='combined'?['phTotal']:[]),'dTotal']
+const panels=t=>[['antibody',t('抗体染色','Antibodies')],['phalloidin','Phalloidin'],['combined',t('联合染色','Both')]]
+const phChannels=['GFP','Cy5','TRITC','RFP']
+const channelChoices=t=>[['',t('未指定','Unspecified')],...phChannels.map(v=>[v,v])]
+const phNote=t=>t('荧光标记的 Phalloidin 直接结合 F-actin，无需二抗。','Fluorescent Phalloidin binds F-actin directly. No secondary antibody is needed for this probe.')
+function channelWarning(d,t){
+  if(d.panel!=='combined'||!phChannels.includes(d.phChannel))return ''
+  const match=idsFor(d.targets).find(k=>secondaries[d[k+'Sec']]?.channel===d.phChannel)
+  if(!match)return ''
+  const tag=primaries[match].name+' ('+secondaries[d[match+'Sec']].dye+')'
+  return t(`Phalloidin 和 ${tag} 都使用 ${d.phChannel} 通道。仅凭该通道无法区分两者的信号。`,`Phalloidin and ${tag} share the ${d.phChannel} channel. This channel alone cannot distinguish their signals.`)
+}
 function ifFields(d,t,field,choice,divider){
   const ids=idsFor(d.targets)
   const ratio=(k,label,value)=>`<div class="field abRatio" id="field-${k}"><div class="box"><span>1 :</span><input aria-label="${esc(label)}" inputmode="decimal" type="text" id="${k}" data-key="${k}" value="${esc(value)}" autocomplete="off" maxlength="14" ${k.startsWith('none')?'disabled':''}></div></div>`
   const unit=[{'µL':1,'mL':1000}]
-  const panel=choice('panel',[['antibody',t('抗体染色','Antibodies')],['phalloidin','Phalloidin'],['combined',t('联合','Both')]],'markers ifPanel')
+  const panel=choice('panel',panels(t),'markers ifPanel')
+  const conflict=channelWarning(d,t)
+  const phSetup=`<div class="span ph-setup"><label for="phChannel">${t(...labels.phChannel)}</label>
+    <select id="phChannel">${channelChoices(t).map(([v,l])=>`<option value="${v}" ${d.phChannel===v?'selected':''}>${l}</option>`).join('')}</select>
+    <span>${phNote(t)}</span></div>`+(conflict?`<div role="status" class="span callout warning">${esc(conflict)}</div>`:'')
   const basis=choice('basis',[['volume',t('按终体积','Final volume')],['wells',t('按孔数','Well count')]])
   const dapiRow=`<div class="abRow span"><div><label for="dapi">DAPI <span class="hostTag">${t('单独配制','Separate mix')}</span></label></div>${ratio('dapi',t(...labels.dapi),d.dapi)}</div>`
   if(d.panel==='phalloidin'){
@@ -1309,7 +1332,7 @@ function ifFields(d,t,field,choice,divider){
       (isVolume?field('phTotal',unit):field('phVol','µL'))+field('min','µL')
     const nuclear=`<div class="span dapiOption"><label for="includeDapi"><input id="includeDapi" type="checkbox" ${d.phDapi==='yes'?'checked':''}> ${t('另配 DAPI 工作液','Prepare DAPI separately')}</label></div>`+
       (d.phDapi==='yes'?(isVolume?field('dTotal',unit):field('dapiVol','µL'))+`<div class="field"><label for="dapi">${t('DAPI 稀释比例','DAPI dilution')}</label>${ratio('dapi',t(...labels.dapi),d.dapi)}</div>`:'')
-    return panel+controls+presets+divider+basis+fields+divider+nuclear
+    return panel+phSetup+controls+presets+divider+basis+fields+divider+nuclear
   }
   const prim=ids.map(k=>{
     const a=primaries[k]
@@ -1330,7 +1353,7 @@ function ifFields(d,t,field,choice,divider){
   const together=d.panel!=='combined'?'':divider+`<div class="span stageHeader"><h3>Phalloidin</h3><span>${t('单独配制','Separate mix')}</span></div>`+
     choice('culture',[['LunaGel','LunaGel'],['2D','2D']])+(d.basis==='volume'?field('phTotal',unit):field('phVol','µL'))+
     `<div class="field"><label for="${phKey}">${t(...labels[phKey])}</label>${ratio(phKey,t(...labels[phKey]),d[phKey])}</div>`
-  return panel+basis+
+  return panel+(together?phSetup:'')+basis+
     (d.basis==='volume'?volumeFields:wellFields)+divider+
     choice('targets',[['both','Ki67 + PAX7'],['ki','Ki67'],['pax','PAX7']],'markers')+
     `<div class="span stageHeader"><h3>${t('一抗','Primary antibodies')}</h3><span>${t('稀释比例','Dilution')}</span></div>`+prim+
@@ -1347,7 +1370,7 @@ const displayVolume=x=>{
   if(x<0.1||Math.abs(rounded-x)<1e-10)return vol(x)
   return vol(Number(x.toFixed(3)))
 }
-function ifResult(d,r,lang,fieldName,dial=false){
+function ifResult(d,r,lang,fieldName,dial=false,workflow=false){
   const t=(cn,en)=>lang?en:cn
   if(r.error){
     const{error,field}=r
@@ -1358,6 +1381,8 @@ function ifResult(d,r,lang,fieldName,dial=false){
   const byVolume=r.byVolume,ph=!!r.stain
   const names=[t('一抗工作液','Primary mix'),t('二抗工作液','Secondary mix'),t('DAPI 工作液','DAPI mix'),t('Phalloidin 工作液','Phalloidin mix')]
   const note=r.phMix?(byVolume?t('一抗、二抗、Phalloidin 和 DAPI 各自配至所填终体积。','Prepare primary, secondary, Phalloidin and DAPI separately to the specified volumes.'):t('Phalloidin 按一抗实验孔配制。仅二抗对照孔只计入二抗和 DAPI。四份工作液分开，DAPI 只计一次。','Phalloidin uses the primary wells. Secondary-only controls count toward secondary and DAPI only. Prepare four separate mixes with one DAPI batch.')):ph?(r.nuclear?t('Phalloidin 与 DAPI 分开配制，各自按表中终体积计算。','Prepare Phalloidin and DAPI separately, each to its own final volume.'):t('仅配制 Phalloidin 工作液。','Prepare the Phalloidin mix only.')):byVolume?t('一抗、二抗和 DAPI 各自配至所填终体积，未另加预留量。','Prepare each solution separately to its final volume. No extra volume is added.'):t('三份工作液分开配制。每孔折算量仅供参考，按整批用量移液。','Make each solution separately. Use the batch volumes for pipetting.')
+  const channel=(ph||r.phMix)&&phChannels.includes(d.phChannel)?d.phChannel:''
+  const conflict=r.phMix?channelWarning(d,t):''
   const rows=[['WellMix',t('IF 免疫荧光','IF staining'),targetName(d)],
     [fieldName('basis'),byVolume?t('按终体积','Final volume'):t('按孔数','Well count'),fieldName('min'),vol(r.min)]]
   if(byVolume)rows.push(...volumeKeys(d).map(k=>[fieldName(k),d[k]+' '+d[k+'U']]))
@@ -1367,6 +1392,8 @@ function ifResult(d,r,lang,fieldName,dial=false){
   }
   if(r.phMix)rows.push([fieldName('culture'),r.culture,'Phalloidin','1:'+r.phMix.ratios[0]])
   if(ph)rows.push([fieldName('culture'),r.culture,'Phalloidin','1:'+r.stain.ratios[0]])
+  if(channel)rows.push([t(...labels.phChannel),channel])
+  if(conflict&&!workflow)rows.push([t('通道重叠','Channel overlap'),conflict])
   rows.push([note])
   const total=t('合计','Total')
   const stage=(plan,j)=>{
@@ -1401,7 +1428,7 @@ function ifResult(d,r,lang,fieldName,dial=false){
       const m=primaries[r.ids[i]],s=secondaries[k],ratio='1:'+fmt(ratios[i]).replaceAll(',','')
       const suffix=factors[i]>1?t(' 中间液',' intermediate'):''
       const name=namesInTable[i]+suffix
-      const desc=j===3?[r.culture]:j===2?[t('单独配制','Separate mix')]:j?[m.name,s.channel]:[m.host]
+      const desc=j===3?[r.culture,channel].filter(Boolean):j===2?[t('单独配制','Separate mix')]:j?[m.name,s.channel]:[m.host]
       const meta=(byVolume?desc:[...desc,ratio]).join(' · ')
       const detail=j===3?[r.culture]:j===2?['DAPI']:j?[m.name,'anti-'+s.host,s.channel,s.location]:[m.name,m.host,m.product,m.url]
       rows.push([name,...amounts(transfers[i]),ratio,...detail])
@@ -1423,20 +1450,22 @@ function ifResult(d,r,lang,fieldName,dial=false){
   const table2=ph?'':stage(r.secondary,1)
   const phTable=r.phMix?stage(r.phMix,3):''
   const table3=r.nuclear?stage(r.nuclear,2):''
-  const channelInfo=ph?`<span>Phalloidin · ${r.culture} · 1:${r.stain.ratios[0]}</span>`:r.ids.map((k,i)=>{
+  const phTag=(ph||r.phMix)?`<span>Phalloidin${channel?' · '+channel:''} · ${r.culture} · 1:${(r.stain||r.phMix).ratios[0]}</span>`:''
+  const channelInfo=ph?'':r.ids.map((k,i)=>{
     const s=secondaries[r.secondary.keys[i]]
     return `<span><i class="dot dye${s.dye}"></i>${primaries[k].name} · ${s.dye} / ${s.channel}</span>`
   }).join('')
-  const tip=`<div class="instructions ifNote"><div><div class="channelList">${channelInfo}${r.phMix?`<span>Phalloidin · ${r.culture} · 1:${r.phMix.ratios[0]}</span>`:''}</div><small>${note}</small></div></div>`
+  const tip=`<div class="instructions ifNote"><div><div class="channelList">${channelInfo}${phTag}</div><small>${note}</small></div></div>`
   const actions=`<div class="buttons"><button data-action="copy" class="primary">${icon('copy',18)}${t('复制配液表','Copy table')}</button><button data-action="download" class="secondary">${icon('download',19)}${t('下载 CSV','Download CSV')}</button></div>`
   const formula=`<details id="formula"><summary>${icon('formula',18)}${t('计算公式与说明','Formulas and notes')}${icon('chevron',17)}</summary><div>
     <p>${byVolume?t('直接使用各自的终体积，1 mL = 1,000 µL。孔数和预留不参与计算。','Each entered volume is the final volume. 1 mL = 1,000 µL. Well counts and extras are ignored.'):ph?t('配制孔数 = 实验孔数 + 预留孔数。每种工作液体积 = 配制孔数 × 对应的每孔体积。','Batch wells = experimental wells + extras. Each total equals batch wells × the corresponding per-well volume.'):t('一抗孔数 = 实验孔数 + 预留孔数。二抗和 DAPI 的孔数还包括另加的对照孔。每步总量 = 孔数 × 每孔体积。','Primary wells = experimental wells + extras. Secondary and DAPI wells include additional controls. Volume = wells × dose.')}</p>
     <p>${t('1:N 表示 1 份原液配至 N 份终体积。每种试剂所需原液量 = 该步终体积 ÷ N。','1:N means one part stock in N total parts. Stock needed = final volume ÷ N.')}</p>
     <p>${t('稀释液用量 = 该步终体积 − 各试剂实际移取量。中间液按实际移取量扣减，终稀释比仍相对原液计算。显示值经过舍入，计算使用原始精度。','Diluent = final volume − all actual transfers. Final ratios are relative to the original stocks even when intermediates are used. Rounding is for display only.')}</p></div></details>`
-  return {rows,html:metrics+table1+table2+phTable+table3+tip+actions+formula}
+  const alert=conflict&&!workflow?`<div class="callout warning">${icon('alert',18)}${esc(conflict)}</div>`:''
+  return {rows,conflict,html:alert+metrics+table1+table2+phTable+table3+tip+actions+formula}
 }
 
-return {secName, targetName, volumeKeys, ifFields, inventory, ifResult};
+return {secName, targetName, volumeKeys, panels, phChannels, channelChoices, phNote, channelWarning, ifFields, inventory, ifResult};
 })();
 
 // sheet.mjs
@@ -2538,10 +2567,11 @@ function normal(x,ref,previous,t,dial){
  const field=k=>m==='blue'&&k==='vol'&&d.basis==='add'?t('每孔现有体积','Existing volume'):m==='if'&&k==='vol'?t('一抗液每孔','Primary / well'):labels[k]?.[lang]||k
  const r=calculate(m,d)
  if(r.error)fail((r.error==='empty'?t('请填写 ','Enter '):'')+field(r.field)+(r.error==='empty'?'':' · '+(errors[r.error]?.[lang]||t('请核对输入','Check inputs'))))
- const res=m==='if'?ifResult(d,r,lang,field,dial):buildResult(m,d,r,lang,stepName(x,t),field,dial)
+ const res=m==='if'?ifResult(d,r,lang,field,dial,true):buildResult(m,d,r,lang,stepName(x,t),field,dial)
  const details=m==='seed'?t('原液 ','Stock ')+d.stock+' cells/mL · '+d.density+' cells/well':m==='stain'?'Calcein AM '+d.cal+' '+d.calU+' → '+d.calT+' '+d.calTU+' · DRAQ5 '+d.dra+' '+d.draU+' → '+d.draT+' '+d.draTU:m==='dilute'?(d.name||t('试剂','Reagent'))+' · '+d.c+' '+d.cU+' → '+d.t+' '+d.tU:m==='blue'?d.pct+'% · '+(d.basis==='add'?t('以原液量为基准','Relative to existing volume'):t('以终体积为基准','Relative to final volume')):''
  const html=(details?'<p>'+esc(details)+'</p>':'')+res.html.split('<div class="buttons">')[0]
  const warnings=[]
+ if(res.conflict)warnings.push(res.conflict)
  if(m==='seed'&&d.medium)res.rows.unshift([t('培养基','Medium'),d.medium])
  if(m==='stain'&&previous!=null&&r.retained>previous)warnings.push(t('保留体积大于上一步可用液量，请核对。','Retained volume exceeds prior liquid. Review.'))
  const plans=m==='if'?[r.primary,r.secondary,r.nuclear,r.stain,r.phMix].filter(Boolean):[r]
@@ -2836,6 +2866,7 @@ const {trial} = wm_experiment;
 const {families,timeIn} = wm_math;
 const {icon,esc,vol,fmt,labels} = wm_ui;
 const {asText} = wm_sheet;
+const {panels,channelChoices,phNote,channelWarning} = wm_immuno;
 
 const btn=(cmd,text,data='',cls='pbtn',attrs='')=>`<button type="button" data-wf="${cmd}" data-v="${esc(data)}" class="${cls}" ${attrs}>${text}</button>`
 const option=(value,title,now)=>`<option value="${esc(value)}" ${value===now?'selected':''}>${esc(title)}</option>`
@@ -2867,8 +2898,15 @@ function properties(s,x,i,t,prefs,entries){
    else a+=help(t('本步可另选培养基。只记录名称，不修改计算参数。','Choose a different medium here. The link identifies the recipe and leaves calculation inputs unchanged.'))
  }
  if(['if','ph'].includes(m)){
-   a+=select('panel',t('染色组合','Staining panel'),[['antibody',t('IF 抗体','IF antibodies')],['phalloidin','Phalloidin'],['combined',t('IF 抗体 + Phalloidin','IF antibodies + Phalloidin')]],true,m==='ph'?'phalloidin':d.panel||'antibody')
-   if(d.panel==='combined')a+=help(t('Phalloidin 覆盖一抗实验孔，单独配液。DAPI 只计一次。若孔位或时间点不同，请再添加一步。','Phalloidin uses the primary wells and its own mix. DAPI is counted once. Use a separate step for different wells or time points.'))
+   if(m==='ph'||d.panel==='combined'){
+     const conflict=channelWarning(d,t)
+     a+=h('Phalloidin · F-actin')+help(phNote(t))
+     a+=select('culture',L('culture'),[['',t('请选择','Select')],['LunaGel','LunaGel'],['2D','2D']])+select('phChannel',L('phChannel'),channelChoices(t))
+     a+=f('phVol')+(d.culture?ratio(d.culture==='2D'?'ph2D':'phGel'):help(t('选择 LunaGel 或 2D 后显示对应的稀释比例。','Choose LunaGel or 2D to see the dilution.')))
+     if(conflict)a+=`<div class="wf-alert wf-wide" role="status">${esc(conflict)}</div>`
+     if(m==='ph')a+=select('phDapi',t('另配 DAPI','Separate DAPI'),[['yes',t('是','Yes')],['no',t('否','No')]])+(d.phDapi==='yes'?dapi():'')
+     else a+=help(t('Phalloidin 只用于一抗实验孔，单独配液。DAPI 只计一次。','Phalloidin uses a separate mix for the primary wells. DAPI is counted once.'))
+   }
    a+=h(t('关联缓冲液','Linked buffers'))+recipePicker(entries,'block',d,t,t('未关联','Unlinked'))+recipePicker(entries,'wash',d,t,t('未关联','Unlinked'))
  }
  if(['seed','ecm'].includes(m)){
@@ -2916,11 +2954,9 @@ function properties(s,x,i,t,prefs,entries){
      if(!['both',k].includes(d.targets))continue
      a+=ratio(k)+select(k+'Sec',name+' · anti-'+host,['488','647'].map(v=>[host[0].toLowerCase()+v,'AF'+v+' / '+(v==='488'?'GFP':'Cy5')]))+ratio(d[k+'Sec'],t('对应二抗','Secondary')+' · anti-'+host+' AF'+String(d[k+'Sec']).slice(1))
    }
-   if(d.panel==='combined')a+=h(t('Phalloidin · 单独配制','Phalloidin · separate mix'))+select('culture',L('culture'),[['',t('请选择','Select')],['LunaGel','LunaGel'],['2D','2D']])+f('phVol')+(d.culture?ratio(d.culture==='2D'?'ph2D':'phGel'):'')
    a+=dapi()
  }else if(m==='ph'){
    if(x.control)a+=select('@control',t('排除仅二抗对照组','Exclude secondary-only controls'),[['',t('不排除','None')],...s.conditions.filter(g=>groupWells(s,g.id).length).map(g=>[g.id,label(g)]),...(!groupWells(s,x.control).length?[[x.control,t('原组已失效','Group unavailable')]]:[])],true,x.control)
-   a+=select('culture',L('culture'),[['',t('请选择','Select')],['LunaGel','LunaGel'],['2D','2D']])+f('phVol')+(d.culture?ratio(d.culture==='2D'?'ph2D':'phGel'):'')+select('phDapi',t('另配 DAPI','Separate DAPI'),[['yes',t('是','Yes')],['no',t('否','No')]])+(d.phDapi==='yes'?dapi():'')
  }else if(m==='stain'){
    a+=f('vol')+f('left')
    for(const [k,title] of [['cal','Calcein AM'],['dra','DRAQ5']])a+=h(title)+f(k,title+' · '+L(k),Object.keys(families[0]))+f(k+'T',L(k+'T'),Object.keys(families[0]))
@@ -2969,12 +3005,15 @@ function mountWorkflow({slot,s,library,stage,t,get,track,store,change,render,go,
  <button type="button" class="wf-jump" data-wf="focus" data-v="${r.i}" ${r.i===idx?'aria-current="step"':''}><b>${String(r.i+1).padStart(2,'0')}</b><span><strong>${esc(r.title)}</strong>
  <small>${esc([r.x.when,r.ref.all.length+t(' 孔',' wells'),r.error?t('待填写','Incomplete'):r.warnings.length?t('需核对','Review'):t('已计算','Ready')].filter(Boolean).join(' · '))}</small></span></button>
  <div>${btn('up','↑',r.i,'',`aria-label="${t('上移','Move up')} ${r.i+1}" ${r.i?'':'disabled'}`)}${btn('down','↓',r.i,'',`aria-label="${t('下移','Move down')} ${r.i+1}" ${r.i===list.length-1?'disabled':''}`)}</div></div>`
- const paletteButtons=Object.keys(titles).filter(k=>k!=='legacy'&&k!=='ph').map(k=>btn('add',icon(titles[k][2],17)+(k==='if'?'IF / Phalloidin':t(...titles[k])),k,'wf-tool','draggable="true"')).join('')
+ const paletteButtons=Object.keys(titles).filter(k=>k!=='legacy'&&k!=='ph').map(k=>btn('add',icon(titles[k][2],17)+(k==='if'?'IF':t(...titles[k])),k,'wf-tool','draggable="true"')).join('')
  const head=`<span class="wf-kicker">${esc(plateTitle(s))} · ${n}-WELL　 /　 ${all.length} ${t('个已用孔','used')}</span>`
  const pkey=x?.type==='ph'?'if':x?.type
+ const panel=pkey==='if'?(x.type==='ph'?'phalloidin':x.d.panel||'antibody'):''
+ const panelBar=panel?`<div class="wf-wide"><div class="choices markers ifPanel" role="group" aria-label="${t('染色项目','Staining panel')}">${panels(t).map(([v,name])=>btn('panel',name,v,'choice',`aria-pressed="${v===panel}"`)).join('')}</div></div>`:''
  const custom=(k,title,max)=>`<label class="wf-field">${title}<div class="wf-box"><input type="text" data-f="@${k}" maxlength="${max}" placeholder="${k==='name'?typeName(x,t):t('可选','Optional')}" value="${esc(x[k])}"></div></label>`
  const edit=x?`<div class="wf-head"><h2>${icon(titles[x.type][2],20)}${idx+1}. ${typeName(x,t)}</h2><div>${btn('dup',icon('copy',16)+t('复制步骤','Duplicate'),'','textBtn')}${btn('del',icon('trash',17),'','textBtn p-danger',`aria-label="${t('删除步骤','Delete step')}"`)}</div></div>
  <div class="wf-grid">
+ ${panelBar}
  ${custom('name',t('步骤名称','Step name'),140)}${custom('when',t('开始时间 / 时间点','Start / time point'),100)}
  <h4 class="wf-wide">${t('应用范围','Apply to')}　·　${head}</h4>
  ${scopeForm(s,x,t)}
@@ -3048,9 +3087,6 @@ function mountWorkflow({slot,s,library,stage,t,get,track,store,change,render,go,
      if(k==='source'){bindSource(v);x.d.stock='';x.d.recovered='';return}
      if(k==='@control'){x.control=v;return}
      const d=x.d
-     if(k==='panel'){
-       x.type=v==='phalloidin'?'ph':'if'
-     }
      if(k==='incubationU')d.incubation=timeIn(d.incubation,d.incubationU,v)
      if(k==='material')Object.assign(d,{matrixStock:'',matrixTarget:'',additives:'',batch:'',light:'',gel:'',overlay:'',stiffness:''})
      if(k==='sample')d.recovered=''
@@ -3068,6 +3104,11 @@ function mountWorkflow({slot,s,library,stage,t,get,track,store,change,render,go,
    const b=e.target.closest('button[data-wf]');if(!b)return
    const k=b.dataset.wf,v=b.dataset.v,j=+v
    if(k==='add')return add(v)
+   if(k==='panel'&&panel){
+     if(v!==panel)change(()=>{x.type=v==='phalloidin'?'ph':'if';x.d.panel=v})
+     document.querySelector(`button[data-wf=panel][data-v="${v}"]`)?.focus({preventScroll:true})
+     return
+   }
    if(k==='focus'){flow.focus=list[j].id;store();render();anchors(true);return}
    if(k==='layout'||k==='edit'||k==='review')return go(k==='layout'?0:k==='edit'?1:2)
    if(k==='up'||k==='down')return move(j,j+(k==='up'?-1:1))
@@ -3655,7 +3696,7 @@ const {makePlanner} = wm_plan;
 const {ranges} = wm_layout;
 const {calculate,blank,number,timeIn,families,secondaries} = wm_math;
 const {icon,esc,fmt,vol,modes,names,labels,errors} = wm_ui;
-const {ifFields,ifResult,inventory,targetName,volumeKeys} = wm_immuno;
+const {ifFields,ifResult,inventory,targetName,volumeKeys,phChannels} = wm_immuno;
 const {plateArt} = wm_art;
 const {buildResult,asCSV,asText} = wm_sheet;
 const $=id=>document.getElementById(id)
@@ -3675,7 +3716,7 @@ const initialPanel=new URLSearchParams(location.search).get('panel')
 if(mode==='if'&&['phalloidin','antibody','combined'].includes(initialPanel))states.if.panel=initialPanel
 let d=states[mode]
 const t=(cn,en)=>lang?en:cn
-const title=m=>m==='plan'?t('返回流程','Workflow'):lang?({plan:'Plate planner',if:'IF staining',seed:'Cell seeding',stain:'Dual staining',blue:'alamarBlue',dilute:'Dilution'})[m]:names[m][0]
+const title=m=>m==='plan'?t('返回流程','Workflow'):lang?({plan:'Plate planner',if:'IF',seed:'Cell seeding',stain:'Dual staining',blue:'alamarBlue',dilute:'Dilution'})[m]:names[m][0]
 const fieldName=(key)=>key==='basis'&&mode==='if'?t('计算方式','Calculate by'):key==='vol'&&mode==='if'?t('每孔一抗液','Primary / well'):key==='vol' && mode==='blue' && d.basis==='add'?t('每孔已有培养基','Medium / well'):key==='vol'&&mode==='blue'&&!d.basis?t('每孔体积','Volume / well'):labels[key]?.[lang]||''
 const btn=(action,cls,html,attr='')=>`<button type="button" data-action="${action}" class="${cls}" ${attr}>${html}</button>`
 const run=(key,delta)=>btn('step','step',icon(delta>0?'plus':'minus',18),`data-key="${key}" data-delta="${delta}" aria-label="${delta>0?t('增加','Increase '):t('减少','Decrease ')}${fieldName(key)}"`)
@@ -3799,10 +3840,10 @@ function guide(){
     [t('细胞接种','Cell seeding'),t('用本次测得并校正计数稀释倍数的细胞浓度替换示例。分步接种先配细胞悬液，再单独补液。一次加满则用终体积配悬液。','Replace the example with the current dilution-corrected cell count. Two steps separates suspension and top-up. One step uses the whole well volume for suspension.')],
     [t('双染与通用稀释','Staining and dilution'),t('先核对实际取用的起始液浓度，再填孔内目标浓度。双染的保留液默认为 0 µL。通用稀释按相同量纲计算，支持 1.2e6 这类数字。','Verify both starting and in-well concentrations. Retained volume defaults to zero. Use compatible units for dilution. Scientific notation such as 1.2e6 is accepted.')],
     [t('IF 免疫荧光','IF staining'),t('可以直接填写一抗、二抗、DAPI 各自的终体积，或按孔数计算。DAPI 始终单独配制。仅二抗对照孔增加二抗和单独 DAPI 的用量。双标可互换通道，二抗识别物种自动匹配一抗宿主。','Enter separate final volumes for primary, secondary and DAPI, or calculate by wells. DAPI is always separate. Additional controls count towards secondary and DAPI volumes. Secondary specificity follows the primary host. Swap channels for dual labeling.')],
-    ['Phalloidin',t('IF 专区内可选择 LunaGel 或 2D。比例相对于实际取用的起始液。两种条件的稀释倍数可独立修改，勾选 DAPI 会另生成一张配液表。','In IF staining, select LunaGel or 2D. Each ratio is relative to the solution you pipette. Adjust each preset independently. Enable DAPI for a separate mix.')],
+    ['Phalloidin',t('荧光 Phalloidin 直接结合 F-actin，无需二抗。IF 专区内可选择 LunaGel 或 2D。比例相对于实际取用的起始液。两种条件的稀释倍数可独立修改，勾选 DAPI 会另生成一张配液表。','Fluorescent Phalloidin binds F-actin directly without a secondary antibody. Select LunaGel or 2D. Each ratio is relative to the solution you pipette. Adjust each preset independently. Enable DAPI for a separate mix.')],
     ['alamarBlue',t('按已有培养基添加时，加入试剂会增加每孔终体积。按终体积配制时，试剂体积包含在目标体积中。','Adding reagent to existing medium increases final volume. In final-volume mode the target already includes the reagent.')],
     [t('移液限制与中间稀释','Pipette limits and intermediate dilutions'),t('按整批体积检查配制步骤，按单孔体积检查实际分装。每孔折算量不需逐项移取。中间液按相同稀释液计算，使用前核对溶剂相容性和实际移液精度。按未舍入值计算，显示值取近似。','Limits apply to batch transfers and actual per-well dispensing. Per-well equivalents are for reference. Intermediates use the same diluent. Verify compatibility and pipette accuracy. Display rounding is applied after calculation.')],
-    [t('染色组合','Staining panels'),t('在 IF / Phalloidin 入口选抗体、Phalloidin 或联合模式。联合模式将 Phalloidin 用于一抗实验孔，DAPI 单独计算一次。不同孔位请分别加步骤。','Use IF / Phalloidin for antibodies, Phalloidin or both. Combined mode counts Phalloidin on primary wells, with one separate DAPI mix. Use separate steps for different subsets.')],
+    [t('染色组合','Staining panels'),t('在 IF 里选择抗体染色、Phalloidin 或联合染色。联合模式将 Phalloidin 用于一抗实验孔，DAPI 单独计算一次。不同孔位请分别加步骤。','In IF, choose Antibodies, Phalloidin or Both. Combined mode counts Phalloidin on primary wells, with one separate DAPI mix. Use separate steps for different subsets.')],
     [t('可编辑备份','Editable backups'),t('实验设计 JSON 可重新载入，支持早期无版本号设计。试剂库和个人预设需另行备份。HTML、CSV、PDF 用于阅读和分享。','Reopen design JSON files, including older unversioned layouts. Back up the library and presets separately. HTML, CSV and PDF are for reading and sharing.')],
     [t('保存和导出','Saving and export'),t('各模块自动记住最近输入。保存的配方仅在当前设备的此浏览器中可用，清除网站数据后会丢失。可下载 CSV 留档。','Each calculator remembers its latest inputs on this browser. Clearing site data removes them and saved recipes. Download CSV files for your records.')]
   ]
@@ -3863,6 +3904,10 @@ $('inputs').addEventListener('input',e=>{
   persist();update()
 })
 $('inputs').addEventListener('change',e=>{
+  if(mode==='if'&&e.target.id==='phChannel'){
+    d.phChannel=e.target.value
+    persist();form();update();$('phChannel').focus({preventScroll:true});return
+  }
   if(mode==='if'&&e.target.id==='includeDapi'){
     d.phDapi=e.target.checked?'yes':'no'
     persist();form();update();$('includeDapi').focus({preventScroll:true});return
@@ -3954,14 +3999,26 @@ document.addEventListener('click',e=>{
     case 'close':modal.close();break
   }
 })
-const presetKeys={if:['ki','pax','dapi','m488','m647','r488','r647','phGel','ph2D'],blue:['pct'],seed:['dose']}
+const presetKeys={stain:['cal','calT','dra','draT'],if:['phChannel','phGel','ph2D','ki','pax','dapi','m488','m647','r488','r647'],blue:['pct'],seed:['dose']}
+function presetRows(m,data){
+ return presetKeys[m].filter(k=>data?.[k]).map(k=>{
+   const dye=m==='stain'?(k.startsWith('cal')?'Calcein AM · ':'DRAQ5 · '):''
+   const name=labels[k]?.[lang]||secondaries[k].dye+' anti-'+secondaries[k].host
+   const value=k==='phChannel'?data[k]:m==='if'?'1:'+data[k]:data[k]+(m==='stain'?' '+data[k+'U']:m==='blue'?'%':' µL')
+   return `<div><span>${esc(dye+name)}</span><b>${esc(value)}</b></div>`
+ }).join('')
+}
 function prefDialog(){
+ const dyes=presetRows('stain',presets?.stain)
+ const ph=presetRows('if',{phGel:presets?.if?.phGel,ph2D:presets?.if?.ph2D,phChannel:presets?.if?.phChannel})
  dialog(t('个人预设','Personal presets'),`<div class="p-stack">
-   <p>${presets?t('已启用本机预设，重置计算器会恢复导入值。','Local presets active. Reset restores imported values.'):t('导入预设 JSON，自动填入常用比例。每台设备需单独导入。','Import your preset JSON once per browser to fill in ratios.')}</p>
+   <p>${presets?t('已启用本机预设。新步骤会自动填入，已有步骤可点「重填个人预设」。','New steps use your local presets. For existing steps, choose Reapply presets.'):t('导入个人预设 JSON 可自动填入浓度、比例和接种体积。每个浏览器需单独导入。','Import your preset JSON once per browser to fill in concentrations, ratios and seeding volume.')}</p>
+   ${dyes?'<div class="p-miniList">'+dyes+'</div>':presets?'<p>'+t('当前预设未包含双染浓度。可导入新版文件，或在双染配液中填写后导出再导入。','No dual stain concentrations saved. Import an updated file or enter them in Dual staining, export and reimport.')+'</p>':''}
+   ${ph?'<div class="p-miniList">'+ph+'</div>':''}
    <p>${t('共享此浏览器配置的用户也能看到本地保存的数据。','Others using this browser profile can see your saved data.')}</p>
    <input id="prefFile" type="file" accept="application/json,.json" hidden>
    ${btn('prefimport','primary',t('导入个人预设','Import presets'))}
-   <button id="prefExport" class="secondary">${t('导出当前常用比例','Export current ratios')}</button>
+   <button id="prefExport" class="secondary">${t('导出当前计算器预设','Export calculator settings')}</button>
    ${presets?btn('prefremove','link p-danger',t('移除本机预设','Remove local presets')):''}</div>`)
  $('prefFile').onchange=async e=>{
    try{const f=e.target.files[0];if(!f)return;if(f.size>30000)throw Error();importPresets(JSON.parse(await f.text()))}
@@ -3970,20 +4027,38 @@ function prefDialog(){
  $('prefExport').onclick=()=>{
    const file={format:'WellMix-Presets-1',location:presets?.location||{}}
    for(const [m,keys] of Object.entries(presetKeys))file[m]=Object.fromEntries(keys.filter(k=>states[m][k]).map(k=>[k,states[m][k]]))
-   if(!Object.keys(presetKeys).some(m=>Object.keys(file[m]).length))return dialog(t('没有已填写的比例','No ratios entered'),'<p>'+t('请先在配液模块输入常用参数。','Enter your settings in the calculators first.')+'</p>')
+   for(const k of Object.keys(file.stain))file.stain[k+'U']=states.stain[k+'U']
+   if(!Object.keys(presetKeys).some(m=>Object.keys(file[m]).length))return dialog(t('没有可导出的预设','No settings entered'),'<p>'+t('请先在配液模块输入常用参数。','Enter your settings in the calculators first.')+'</p>')
+   try{readPresets(file)}catch{return dialog(t('请检查预设参数','Check preset values'),'<p>'+t('请先核对计算器中的浓度、单位、比例和接种体积。','Check the concentrations, units, ratios and seeding volume in the calculators.')+'</p>')}
    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(file,null,2)],{type:'application/json'}));a.download='WellMix-presets.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
  }
 }
-function importPresets(raw){
+function readPresets(raw){
  if(raw.format!=='WellMix-Presets-1')throw Error()
+ if(raw.stain!=null&&(typeof raw.stain!=='object'||Array.isArray(raw.stain)))throw Error()
  const p={format:raw.format,location:{}}
  let count=0
  for(const [m,keys] of Object.entries(presetKeys)){
    p[m]={}
    for(const k of keys){
-     if(raw[m]?.[k]==null||raw[m]?.[k]==='')continue
+     if(raw[m]?.[k]==null||raw[m]?.[k]===''){
+       if(m==='stain'&&raw[m]?.[k+'U']!=null)throw Error()
+       continue
+     }
+     if(k==='phChannel'){
+       if(!phChannels.includes(raw[m][k]))throw Error()
+       p.if.phChannel=raw[m][k];count++;continue
+     }
+     if(!['number','string'].includes(typeof raw[m][k]))throw Error()
      const v=number(raw[m][k])
      if(!Number.isFinite(v)||v<=0||v>1e12||m==='if'&&v<1||m==='blue'&&v>100)throw Error()
+     if(m==='stain'){
+       const unit=raw[m][k+'U']
+       if(typeof unit!=='string')throw Error()
+       const normalized=unit.trim().replace(/^[μu]M$/,'µM')
+       if(!Object.hasOwn(families[0],normalized))throw Error()
+       p.stain[k+'U']=normalized
+     }
      p[m][k]=String(v);count++
    }
  }
@@ -3993,21 +4068,50 @@ function importPresets(raw){
    if(typeof v!=='string'||v.length>70)throw Error()
    p.location[k]=v
  }
- dialog(t('确认导入预设','Review presets'),`<p>${t('将覆盖下列参数和库存位置，保留实验记录。','Replace these inputs and inventory locations. Experiment records are preserved.')}</p>
-  <div class="p-miniList">${Object.keys(presetKeys).map(m=>Object.entries(p[m]).map(([k,v])=>`<div><span>${esc(labels[k]?.[lang]||secondaries[k]?.dye+' anti-'+secondaries[k]?.host)}</span><b>${m==='if'?'1:'+v:v+(m==='blue'?'%':' µL')}</b></div>`).join('')).join('')}</div>
-  <button id="usePrefs" class="primary">${t('导入到此浏览器','Import into this browser')}</button>`)
- $('usePrefs').onclick=()=>{
-   presets=p;locations()
-   for(const m of Object.keys(presetKeys))Object.assign(states[m],p[m])
-   const saved=set('prefs',p)
+ return p
+}
+function importPresets(raw){
+ const p=readPresets(raw)
+ const hasStain=Object.keys(p.stain).length>0
+ dialog(t('确认导入预设','Review presets'),`<p>${t('完整导入会替换本机预设和库存位置，并更新下列计算器参数。已建实验步骤保持不变。','Full import replaces local presets and locations and fills in these fields. Existing steps stay unchanged.')}</p>
+  <div class="p-miniList">${Object.keys(presetKeys).map(m=>presetRows(m,p[m])).join('')}</div>
+  ${!hasStain&&presets?.stain&&Object.keys(presets.stain).length?'<p>'+t('文件中没有双染浓度。完整导入会移除已保存的双染预设。','This file has no dye concentrations. Full import will remove your saved dual stain defaults.')+'</p>':''}
+  <div class="p-stack pref-actions">
+    ${presets&&hasStain?`<button id="useStainPrefs" class="secondary">${p.if.phChannel?t('仅更新双染和 Phalloidin 通道','Update dual stain + Phalloidin channel only'):t('仅更新双染预设','Update dual stain only')}</button>`:''}
+    <button id="usePrefs" class="primary">${t('导入到此浏览器','Import into this browser')}</button>
+  </div>`)
+ const apply=stainOnly=>{
+   if(stainOnly){
+     presets={...presets,stain:{...presets.stain,...p.stain}}
+     Object.assign(states.stain,p.stain)
+     if(p.if.phChannel){
+       presets.if={...presets.if,phChannel:p.if.phChannel}
+       states.if.phChannel=p.if.phChannel
+     }
+   }else{
+     presets=p
+     for(const m of Object.keys(presetKeys))Object.assign(states[m],p[m])
+   }
+   locations()
+   const saved=set('prefs',presets)
    persist();modal.close();show()
    notify(saved?t('本机预设已导入','Local presets imported'):t('仅本次会话生效','Active in this session only'))
  }
+ $('usePrefs').onclick=()=>apply(false)
+ if($('useStainPrefs'))$('useStainPrefs').onclick=()=>apply(true)
 }
 function removePrefs(){
  dialog(t('移除本机预设？','Remove presets?'),`<p>${t('清空计算器里的预设值。已存配方与实验记录保持不变。','Clear preset values from calculators. Saved recipes and records are preserved.')}</p><button id="removePrefs" class="primary">${t('移除','Remove')}</button>`)
  $('removePrefs').onclick=()=>{
-   for(const m of Object.keys(presetKeys))for(const [k,v] of Object.entries(presets[m]))if(states[m][k]===v)states[m][k]=''
+   for(const [m,keys] of Object.entries(presetKeys))for(const k of keys){
+     const saved=presets[m]
+     if(!saved?.[k]||states[m][k]!==saved[k])continue
+     if(m==='stain'){
+       if(states[m][k+'U']!==saved[k+'U'])continue
+       states[m][k+'U']=blank(m)[k+'U']
+     }
+     states[m][k]=''
+   }
    presets=null;locations();set('prefs',null);persist();modal.close();show()
  }
 }
@@ -4041,7 +4145,7 @@ function plateLink(r){
    $('output').insertAdjacentHTML('afterbegin',`<div class="p-row p-pin"><span>${esc(where)}</span>${btn('recordmix','textBtn',icon('plus',16)+t('加入实验','Add to experiment'))}</div>`)
  }
 }
-const planner=makePlanner({root:$('planner'),t,title,dialog,notify,get,set,send,back,importPresets})
+const planner=makePlanner({root:$('planner'),t,title,dialog,notify,get:(k,def)=>k==='prefs'?presets:get(k,def),set,send,back,importPresets})
 
 $('art').innerHTML=plateArt()
 stored=set('mode',mode)
