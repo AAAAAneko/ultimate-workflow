@@ -2656,7 +2656,7 @@ function runWorkflow(s,t,dial=false,stack=[]){
    const previousGel=coverage.length===1?coverage[0]:null
    const src=find(x,i),parents=[...new Set(all.map(w=>history.get(w)).filter(Boolean))]
    const source=src?.caption||''
-   const base={ref,i,x,source,sourcePlate:src?.n,sourceIndex:src?.i,parents,prior,previous,previousGel,summary:'',title:stepName(x,t),warnings:[],rows:[],html:''}
+   const base={ref,i,x,source,sourcePlate:src?.n,sourceIndex:src?.i,parents,prior,previous,previousGel,mixedGel:coverage.length>1,summary:'',title:stepName(x,t),warnings:[],rows:[],html:''}
    let out
    try{
      if(x.type==='legacy'){
@@ -2752,6 +2752,28 @@ const {esc,vol} = wm_ui;
 const {ink} = wm_plot;
 const {runWorkflow,titles,typeName,branches} = wm_work;
 
+// Unknown starting volumes are not zero. Only show an arrow for two recorded states.
+function volumeSummary(r,t,priorOnly=false){
+ const format=values=>{
+   const known=values.filter(v=>v!=null)
+   if(!known.length)return ''
+   return known.map(vol).join(' / ')+(known.length<values.length?t('（部分孔未知）',' (some wells unknown)'):'')
+ }
+ const before=format(r.prior),after=priorOnly?'':format(r.after)
+ const withGel=r.previousGel!=null||r.mixedGel
+ const gel=r.mixedGel?t('各孔凝胶体积不同','Gel volume varies by well'):withGel?t('每孔凝胶 ','Gel per well ')+vol(r.previousGel):''
+ const priorLabel=withGel?t('操作前每孔液体体积（不含胶）','Liquid per well before step (excluding gel)'):t('操作前每孔体积','Volume per well before step')
+ const join=(...parts)=>parts.filter(Boolean).join(' · ')
+ const prior=join(before&&priorLabel+' '+before,gel)
+ if(!after)return prior
+ if(r.gel!=null)return join(before&&priorLabel+' '+before,t('每孔覆盖液 ','Overlay per well ')+after,t('每孔凝胶 ','Gel per well ')+vol(r.gel))
+ if(r.x.type==='seed'&&r.x.d.kind!=='blank'&&(!before||withGel)){
+   return join(prior,t('接种后每孔体积 ','Volume per well after seeding ')+after)
+ }
+ const label=withGel?t('每孔液体体积（不含胶）','Liquid per well (excluding gel)'):t('每孔体积','Volume per well')
+ return join(label+' '+(before?before+' → ':'')+after,gel)
+}
+
 function description(s,r,t){
  const {x,ref}=r
  const lines=[t('实验孔','Sample wells')+' · '+ref.wells.length+' · '+(ranges(ref.wells)||'—')]
@@ -2767,10 +2789,8 @@ function description(s,r,t){
    if(x.type==='seed'&&x.d.medium)lines.push(t('培养基','Medium')+' · '+x.d.medium)
    if(x.type==='ecm')lines.push(x.d.material+' · '+({pellet:t('细胞沉淀','Pellet'),sphere:'Spheroid',single:t('单细胞悬液','Suspension')}[x.d.sample]||'—'))
    if(x.type==='tx')lines.push('DharmaFECT · '+t('正向转染','Forward transfection'))
-   const list=a=>a.map(u=>u==null?'?':vol(u)).join(' / ')||'—'
-   if(!r.error&&(r.prior.some(a=>a!=null)||r.after.some(a=>a!=null))){
-     lines.push(t('每孔液体（不含胶）','Liquid per well (excl. gel)')+'  '+list(r.prior)+' → '+list(r.after)+(r.gel!=null||r.previousGel!=null?'   ·   '+t('凝胶 ','Gel ')+vol(r.gel??r.previousGel):''))
-   }
+   const summary=!r.error&&volumeSummary(r,t)
+   if(summary)lines.push(summary)
  }
  return lines
 }
@@ -2839,7 +2859,7 @@ function reportBody(s,t,dial,whole=false){
  ${s.globalNotes?'<p class="wf-notes">'+esc(s.globalNotes)+'</p>':''}
  ${diagram(s,t)}${densitySummary(s,t)}${routes(s,list,t)}
  ${!list.length||missing||flags?`<div class="wf-alert">${list.length?t(`草稿 · ${missing} 步未完成，${flags} 步有提示。请先核对。`,`Draft · ${missing} incomplete, ${flags} flagged for review.`):t('尚未添加步骤。','No steps yet.')}</div>`:''}
- <p class="wf-muted">${t('按编号执行。时间点为手填标签。问号代表液量未知，预留只用于配液。','Follow the numbered order. Time labels are manual. A question mark indicates unknown volume. Extras are for preparation only.')}</p>
+ <p class="wf-muted">${t('按编号执行。时间点为手填标签。预留只用于配液。','Follow the numbered order. Time labels are manual. Extras are for preparation only.')}</p>
  ${links.map(([n,rows])=>`<section class="wf-source"><h3>${t('来源板','Source plate')} · ${esc(plateLabel(s,n))}</h3>${recipeLinks({...s,plateType:n},null,t)}${rows.map(r=>`<section class="wf-page"><div class="wf-over">${sizeOf(n)}-WELL　 /　 STEP ${r.i+1}</div><h3>${esc(r.title)} ${esc(r.x.when)}</h3>${recipeLinks(s,r.x,t)}<div class="wf-desc">${description({...s,plateType:n},r,t).map(u=>'<div>'+esc(u)+'</div>').join('')}</div><p class="wf-notes">${esc(r.x.note)}</p>${resultsBlock(r,t)}</section>`).join('')}</section>`).join('')}
  ${links.length?'<h3>'+t('当前板','Current plate')+' · '+esc(plateLabel(s))+'</h3>':''}
  <div class="wf-route">${list.map(r=>`<a href="#ws-${whole?s.plateType+'-':''}${r.i}">${r.i+1}　${esc(r.title)}${r.x.when?' · '+esc(r.x.when):''}${r.error?' *':''}</a>`).join('')}</div>
@@ -2877,18 +2897,18 @@ function documentHTML(s,t,dial,whole=false){
  return `<!doctype html><html lang="${t('zh-Hans','en')}"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>WellMix · ${esc(s.projectName)} ${esc(s.experimentDate)}</title><style>body{max-width:850px;margin:auto;padding:3.5%}${reportCSS}</style><body>${whole?wholeReport(s,t,dial):reportBody(s,t,dial)}</body></html>`
 }
 
-return {description, stepRows, flowCSV, resultsBlock, routes, reportBody, reportCSS, documentHTML};
+return {volumeSummary, description, stepRows, flowCSV, resultsBlock, routes, reportBody, reportCSS, documentHTML};
 })();
 
 // builder.mjs
 const wm_builder = (() => {
 const {recipePicker,sampleOf,bindRecipe} = wm_library;
 const {scopeFor,runWorkflow,pipeline,titles,stepName,typeName,makeStep,moveStep,sources,reference,relink,dhRef} = wm_work;
-const {reportBody,resultsBlock,reportCSS,stepRows,flowCSV,routes} = wm_record;
+const {reportBody,resultsBlock,reportCSS,stepRows,flowCSV,routes,volumeSummary} = wm_record;
 const {usedWells,densityWells,ungroupedWells,plateKeys,densityMap,densityGroups,sizeOf,plateTitle,axes,ids,shapes,dragRange,groupWells,current,label,ranges} = wm_layout;
 const {trial} = wm_experiment;
 const {families,timeIn} = wm_math;
-const {icon,esc,vol,fmt,labels,liveDyes,dyeLabel,unitPicker} = wm_ui;
+const {icon,esc,fmt,labels,liveDyes,dyeLabel,unitPicker} = wm_ui;
 const {asText} = wm_sheet;
 const {panels,channelChoices,phNote,channelWarning} = wm_immuno;
 
@@ -3073,9 +3093,10 @@ function mountWorkflow({slot,s,library,stage,t,get,track,store,change,render,go,
    D('#wflist').innerHTML=entries.map(row).join('')
    D('#wfpaths').innerHTML=routes(s,entries,t)
    if(!x)return
+   const priorVolume=volumeSummary(r,t,true)
    D('#wfctx').innerHTML=`<b>${r.ref.wells.length} ${t('实验孔','samples')}${r.ref.control.length?' + '+r.ref.control.length+t(' 对照',' controls'):''}</b> · ${ranges(r.ref.wells)||'—'}${r.ref.control.length?' + '+ranges(r.ref.control):''}
    ${r.parents.length?'<br>'+t('同孔前序','Previous')+' · '+r.parents.map(a=>'#'+a).join(', '):''}${r.source?'<br>'+t('细胞来源','Cell source')+' · '+esc(r.source):''}
-   ${r.previous!=null?'<br>'+t('每孔原液量（不含胶）','Previous liquid / well')+' · '+vol(r.previous):r.prior.length>1?'<br>'+t('各孔液量不同','Volumes differ'):''}${r.previousGel!=null?' · '+t('凝胶 ','Gel ')+vol(r.previousGel):''}`
+   ${priorVolume?'<br>'+esc(priorVolume):''}`
    D('#wfpreview').innerHTML=`<h4>${r.error?t('参数检查','Input check'):t('本步清单','Step sheet')}　${esc(r.summary)}</h4>${resultsBlock(r,t)}`
  }
  refresh()
