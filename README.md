@@ -37,7 +37,7 @@ Plan a plate and build a run sheet for the wells you actually use. A workflow ca
 
 - Drag from an unselected well to add a rectangle. Start on a selected well to remove a rectangle. This changes the selection only. It preserves the assigned groups. The same gesture works in **Pick wells** for used wells. On touchscreens use the normal plate view for dragging. Zoomed view uses touch for panning.
 - **alamarBlue → Incubation time** is optional. Enter a duration in hours or minutes. Changing the unit converts the value. It appears on the run sheet and in quick calculations without changing the mix or scheduling later steps.
-- **IF / Phalloidin → Staining panel** supports antibodies, Phalloidin or both. Choose both for the same sample wells and time point. Primary antibodies, secondaries, Phalloidin and DAPI each have their own preparation table. DAPI is counted once. Secondary-only controls contribute to secondary and DAPI totals only. Add separate steps for different wells or times.
+- **IF** shows three options at the top of the editor and in Quick tools. Select **Antibodies**, **Phalloidin** or **Both**. For Phalloidin alone, select LunaGel or 2D to load the corresponding dilution. DAPI is optional. Fluorescent Phalloidin labels F-actin directly without a secondary antibody. The imaging channel is recorded separately from dye identity. A warning appears if Phalloidin and an antibody use the same selected channel. Choose both for the same sample wells and time point. Primary antibodies, secondaries, Phalloidin and DAPI each have their own preparation table. DAPI is counted once. Secondary-only controls contribute to secondary and DAPI totals only. Add separate steps for different wells or times.
 
 ## Reopening designs across versions
 
@@ -76,7 +76,7 @@ Manufacturer examples were transcribed from the Dharmacon *DharmaFECT siRNA tran
 ## Save, transfer and share
 
 - **HTML** includes a color plate map, well paths, preparation tables and warnings. Open the file offline or print it to PDF. **CSV** is a sectioned record for spreadsheets. Incomplete steps are labeled. **JSON** restores the full editable design, all plate formats and entered values via **Import**.
-- **My recipes → Personal presets → Import presets** accepts a private `WellMix-Presets-1` JSON file. Review values and choose **Import into this browser**. New matching steps use those values. **Reapply presets** updates an existing step. Presets hold supported IF ratios, alamarBlue percentage, suspension dose and optional secondary locations. They do not include personal transfection or matrix protocols. To reuse an entire custom workflow, export the design JSON.
+- **My recipes → Personal presets → Import presets** accepts a private `WellMix-Presets-1` JSON file. Review values and choose **Import into this browser**. New matching steps use those values. **Reapply presets** updates an existing step. Presets hold starting and final concentrations with units for Calcein AM and DRAQ5, IF dilutions, the optional Phalloidin imaging channel, alamarBlue percentage, suspension dose and secondary locations. Older files without dye concentrations still work. If presets are already active, use the partial update button to keep other local settings. They do not include personal transfection or matrix protocols. To reuse an entire custom workflow, export the design JSON.
 - This GitHub Pages site and repository are public. Personal settings and designs stay in browser storage. Other users of the same browser profile and scripts on the same web origin can access that storage. Private browsing or clearing site data may remove it. Back up locally and review exports before sharing. Keep private presets, designs and source PDFs out of the repository.
 
 ## 中文使用说明
@@ -86,7 +86,7 @@ Manufacturer examples were transcribed from the Dharmacon *DharmaFECT siRNA tran
 3. 在 6 孔和 96 孔的转染或 LunaGel 步骤里，点击「载入示例」才会填入厂家参考值，之后均可编辑。时长可选 24 h、48 h 或手填。包埋按细胞沉淀、单细胞悬液、球体分别计算。目标刚度与交联记录分开填写。Collagen I 与 Matrigel 只按输入的批次浓度和体积核算。
 4. 如需在 KD 后转板，先填写来源板上的转染步骤，再添加或切换目标板、布板，在接种或包埋步骤的「细胞来源」中选前面的步骤。回收后重新计数，原孔液量不会带到新板。清单会附上关联的上游步骤。
 5. 「实验清单」可选中文或英文，支持复制、下载 HTML 和 CSV、打印或另存 PDF。手填内容保留原文。需要日后修改时，导出「可编辑 JSON」。同一个实验的所有孔板共用一份设计文件。
-6. 「我的配方 → 个人预设 → 导入个人预设」选择自己的 JSON，核对后点击「导入到此浏览器」。新步骤会自动使用对应预设，已建步骤可点「重填个人预设」。同一台电脑的不同浏览器和手机需要分别导入。公开仓库请勿上传个人文件。
+6. 「我的配方 → 个人预设 → 导入个人预设」选择自己的 JSON，核对后点击「导入到此浏览器」。新步骤会自动使用对应预设，已建步骤可点「重填个人预设」。预设可保存 Calcein AM 和 DRAQ5 的起始浓度、孔内终浓度和单位，以及 Phalloidin 成像通道。旧文件仍可导入。已启用预设时可以只更新双染和文件中提供的 Phalloidin 通道，保留其余本机设置。不同浏览器和手机需要分别导入。公开仓库请勿上传个人文件。
 
 ### 一次实验使用多块板
 
@@ -103,7 +103,7 @@ Manufacturer examples were transcribed from the Dharmacon *DharmaFECT siRNA tran
 
 - 从未选中的孔开始拖动，矩形区域会加入选区。从已选孔开始拖动，矩形区域会移出选区。已填的实验条件保留。编排步骤中手选已填孔时也适用。手机在普通视图下拖选，放大视图下滑动可平移孔板。
 - 在 alamarBlue 的「孵育时长」填写小时或分钟。切换单位会换算数值。该项可留空，填写后会显示在清单及快捷计算结果里，不改变配液量或后续步骤的时间。
-- 在「IF / Phalloidin → 染色组合」选择 IF 抗体、Phalloidin 或两者联合。相同实验孔、同一时间点可选联合模式。一抗、二抗、Phalloidin 和 DAPI 各自配制，DAPI 只计算一次。仅二抗对照孔只计入二抗和 DAPI 的体积。孔位或时间点不同时分别添加步骤。
+- 在流程或快捷计算中打开「IF」，顶部可直接选择「抗体染色」「Phalloidin」或「联合染色」。荧光 Phalloidin 直接结合 F-actin，无需二抗。选 LunaGel 或 2D 后显示对应稀释比例，单染时可选另配 DAPI。成像通道与具体染料名称分开记录。若联合染色时 Phalloidin 和二抗使用同一通道，界面会提示信号重叠。相同实验孔、同一时间点可选联合模式。一抗、二抗、Phalloidin 和 DAPI 各自配制，DAPI 只计算一次。仅二抗对照孔只计入二抗和 DAPI 的体积。孔位或时间点不同时分别添加步骤。
 
 ### 跨版本继续编辑
 
