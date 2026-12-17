@@ -221,7 +221,8 @@ textarea{width:100%;height:44vh}
  th,td{padding-inline:11px}
  .foot{padding-bottom:32px}
  #mobile{position:fixed;bottom:0;left:0;right:0;z-index:3;display:flex;gap:10px;padding:10px max(16px,calc((100% - 710px) / 2)) calc(10px + env(safe-area-inset-bottom));background:#fffffffa;box-shadow:0 -2px 13px #1638400d;border-top:1px solid #dce7ed}
- #mobile:not(.viewing) button:not([data-action=jump]),#mobile.viewing [data-action=jump],body:has(input:focus) #mobile{display:none}
+ #mobile:not(.viewing) button:not([data-action=jump]),#mobile.viewing [data-action=jump]{display:none}
+ body:has(input:focus) #mobile{visibility:hidden;pointer-events:none}
  #mobile.incomplete:not(.viewing),#mobile.atFoot{display:none}
  .notice{bottom:calc(84px + env(safe-area-inset-bottom))}
 }
@@ -841,27 +842,7 @@ body[data-mode=if] .metrics.wm-four,.wf-result .metrics.wm-four{grid-template-co
  .wm-denbar{gap:6px}
 }
 
-.wm-readings{margin:14px 0 16px;padding:0 14px 4px;border:1px solid #cce4e1;border-radius:12px;color:#244456;background:#f8fcfb;font-size:.89rem;line-height:1.45;text-align:left;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
-.wm-readhead,.wm-reading,.wm-mode{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
-.wm-readhead{padding:11px 0 9px;color:#006c64;break-after:avoid}
-.wm-readhead span,.wm-balance,.wm-reading small{font-size:.83rem;color:#466374}
-.wm-readgroup{padding:7px 0;border-top:1px solid #d9e8e7;break-inside:avoid}
-.wm-readgroup>strong{display:block;margin:0 0 3px;font-size:.83rem;color:#506a78}
-.wm-reading{padding:3px 0;gap:4px 10px}
-.wm-reading>span:last-child{text-align:right;margin-left:auto}
-.wm-reading b{font-weight:630;font-size:.94rem;color:#065f5b}
-.wm-reading small{display:block;margin-top:2px}
-.wm-balance{padding:6px 0 1px}
-.wm-caution,.wm-caution b{color:#873c09;background:#fff2df}
-.wm-caution{padding:6px 9px;margin-top:4px;border-radius:6px}
-@media(max-width:500px){.wm-readings{font-size:.84rem;padding-inline:10px}.wm-reading b{font-size:.87rem}.wm-readhead span,.wm-balance,.wm-reading small{font-size:.78rem}}
-@media print{.wm-mode{display:none!important}.wm-readings{break-inside:auto}.wm-readgroup{break-inside:avoid}}
-.wm-mode{margin:0;min-width:0;padding:9px 12px;color:#284954;background:#f0f8f7;border-radius:10px;font-size:.9rem;font-weight:570}
-.wm-mode-control{position:relative;flex:0 1 auto;min-width:0;max-width:100%}
-.wm-mode-control>select{display:block;width:100%;max-width:100%;height:42px;appearance:none;padding:0 34px 0 12px;border:1px solid #a8ceca;border-radius:8px;background:white;font:inherit;color:#006a62}
-.wm-mode .wm-mode-control>svg{display:block;position:absolute;top:50%;right:10px;transform:translateY(-50%);color:#007f79;stroke-width:2.5;pointer-events:none}
-.wm-mode-control>select:focus-visible{border-color:#008878;box-shadow:0 0 0 3px #0b97812c}
-@media(max-width:420px){.wm-mode{padding:8px;font-size:.82rem}.wm-mode-control>select{padding-inline:9px 29px}}
+
 </style>
 </head>
 <body>
@@ -1207,7 +1188,7 @@ return {icon, esc, fmt, vol, liveDyes, dyeLabel, unitPicker, modes, names, label
 
 // pipette.mjs
 const wm_pipette = (() => {
-const {esc,icon,fmt,vol} = wm_ui;
+const {esc,fmt,vol} = wm_ui;
 // Sartorius Tacta single-channel variable volume, manufacturer table 2.
 const toolsizes=[['P10',0.5,10,0.01],['P100',10,100,0.1],['P200',20,200,0.2],['P1000',100,1000,1]]
 function setting(q,min=0.5){
@@ -1243,11 +1224,8 @@ function setting(q,min=0.5){
  return {parts,actual,delta:Math.abs(actual-q)<eps?0:actual-q}
 }
 // A setting is a nominal dial value, not a measurement of the delivered liquid.
-const pipetteName=(mode,t)=>mode==='precise'?t('精确配液','Precision mixing'):t('简便移液','Simple pipetting')
-function modePicker(d,t,kind='quick',i=0){
- const attr=kind==='step'?'data-f="pipetting"':kind==='report'?`data-pipette-step="${i}"`:'data-pipette-quick'
- const precise=d.pipetting==='precise'
- return `<label class="wm-mode ${kind==='step'?'wf-wide':kind==='quick'?'span':''}"><span>${t('移液模式','Pipetting mode')}</span><span class="wm-mode-control"><select ${attr} aria-label="${t('移液模式','Pipetting mode')}"><option value="simple"${precise?'':' selected'}>${pipetteName('simple',t)}</option><option value="precise"${precise?' selected':''}>${pipetteName('precise',t)}</option></select>${icon('chevron',17)}</span></label>`
+function calculationDetails(t,html){
+ return `<details class="wm-theory"><summary>${t('计算详情','Calculation details')}</summary><div>${html}</div></details>`
 }
 const shortVolume=q=>q>0&&q<0.01?'<0.01 µL':vol(Number(q.toFixed(2)))
 const eps=1e-8
@@ -1282,6 +1260,40 @@ function exact(c,min){
 }
 const sum=a=>a.reduce((u,v)=>u+v,0)
 const count=m=>sum(m.parts.map(p=>p[3]))
+// Reuse a dial setting only when the total for this component is unchanged.
+// A repeated setting is still counted as separate aspirations.
+function compact(plan,min){
+ if(!plan||plan.parts.length<2)return plan
+ const cents=Math.round(plan.actual*100),n=count(plan)
+ const lower=Math.ceil(min*100-1e-8)
+ for(const [name,lo,hi,step] of ticks){
+   const times=Math.ceil(cents/hi)
+   if(times>n||cents%step)continue
+   const start=Math.max(lo,Math.ceil(lower/step)*step)
+   if(cents<start*times)continue
+   if(cents%(step*times)===0)return {...plan,parts:[[name,cents/(100*times),step/100,times]]}
+   // Keep one pipette for whole-microlitre totals when a small tail would
+   // otherwise require a second model.
+   if(times>1&&new Set(plan.parts.map(p=>p[0])).size>1){
+     const a=Math.floor(cents/(step*times))*step
+     const k=(cents-a*times)/step
+     return {...plan,parts:[[name,(a+step)/100,step/100,k],[name,a/100,step/100,times-k]]}
+   }
+ }
+ const models=new Map()
+ for(const part of plan.parts){
+   if(!models.has(part[0]))models.set(part[0],[])
+   models.get(part[0]).push(part)
+ }
+ const parts=[]
+ for(const group of models.values()){
+   const [name,,inc]=group[0],k=sum(group.map(p=>p[3]))
+   const units=sum(group.map(([,v,,times])=>Math.round(v/inc)*times))
+   if(units%k===0)parts.push([name,Number((units/k*inc).toFixed(2)),inc,k])
+   else parts.push(...group)
+ }
+ return {...plan,parts}
+}
 function preciseSetting(q,min){
  const base=setting(q,min)
  if(!base||base.delta===0)return base
@@ -1300,19 +1312,22 @@ function preciseSetting(q,min){
  }
  return base
 }
-function pipettePlan(amounts,min,mode='simple'){
+function pipettePlan(amounts,min=.5,mode='simple'){
  const target=sum(amounts)
- const simple=amounts.map(v=>v===0?{actual:0,delta:0,parts:[]}:setting(v,min))
+ const simple=amounts.map(v=>v===0?{actual:0,delta:0,parts:[]}:compact(setting(v,min),min))
  if(simple.includes(null))return {target,plans:simple,actual:null,delta:null}
  const total=plans=>Number(sum(plans.map(m=>m.actual)).toFixed(2))
  let plans=simple
  if(mode==='precise'){
    const fine=amounts.map((q,i)=>simple[i].delta===0?simple[i]:preciseSetting(q,min))
    // Prefer a smaller batch mismatch, then smaller component deviations.
-   // Never spend more than a rounding increment to balance another component.
+   // Balancing the sum must not worsen a component relative to simple mode.
    const score=p=>[Math.abs(total(p)-target),sum(p.map((m,i)=>Math.abs(m.delta)/(amounts[i]||1))),sum(p.map(count))]
    const better=(a,b)=>{for(let i=0;i<a.length;i++)if(Math.abs(a[i]-b[i])>1e-10)return a[i]<b[i];return false}
-   const consider=p=>{if(better(score(p),score(plans)))plans=p}
+   const consider=p=>{
+     const candidate=p.map(m=>compact(m,min))
+     if(better(score(candidate),score(plans)))plans=candidate
+   }
    consider(fine)
    for(const base of [fine,simple]){
      const gap=Math.round(target*100)-Math.round(total(base)*100)
@@ -1321,7 +1336,7 @@ function pipettePlan(amounts,min,mode='simple'){
        const q=amounts[i]
        if(!q||simple[i].delta===0)continue
        const c=Math.round(base[i].actual*100)+gap
-       if(Math.abs(c/100-q)>Math.max(.01,Math.abs(simple[i].delta))+eps)continue
+       if(Math.abs(c/100-q)>Math.abs(simple[i].delta)+eps)continue
        const parts=exact(c,min)
        if(parts){const copy=base.slice();copy[i]={parts,actual:c/100,delta:c/100-q};consider(copy)}
      }
@@ -1330,56 +1345,168 @@ function pipettePlan(amounts,min,mode='simple'){
  const actual=total(plans),delta=actual-target
  return {plans,target,actual,delta:Math.abs(delta)<eps?0:delta}
 }
-const showDelta=v=>Math.abs(v)<eps?'0':(v>0?'+':'−')+(Math.abs(v)<.001?'<0.001':fmt(Number(Math.abs(v).toFixed(3))))
+const targetVol=q=>vol(Math.abs(q)<.0001?q:Number(q.toFixed(4)))
+const difference=(v,t,explicit=false)=>{
+ if(Math.abs(v)<eps)return explicit?'<small class="wm-delta">Δ 0 µL</small>':''
+ const value=Math.abs(v)<.0001?fmt(Math.abs(v)):fmt(Number(Math.abs(v).toFixed(4)))
+ return `<small class="wm-delta" title="${t('读数合计减去理论量','Dial total minus target')}">Δ ${v>0?'+':'−'}${esc(value)} µL</small>`
+}
 const dialText=m=>m.parts.map(([n,x,step,k])=>n+' · '+x.toFixed(step<.1?2:step<1?1:0)+(k>1?' × '+k:'')).join(' + ')
-function dialTable(lines,min,t,rows,mode='simple',details=false){
+// Estimate from the stock fraction at every dilution, the batch settings and
+// the suspension dose. Separate medium top-ups do not add cells.
+function seedEstimate(stock,target,stages,mix,dose){
+ if(!mix?.actual||!dose?.actual||!target||!(stock>0))return null
+ let strength=stock/1000
+ for(const step of [...stages,mix]){
+   if(!step.actual||!step.plans[0]?.actual)return null
+   strength*=step.plans[0].actual/step.actual
+ }
+ const cells=strength*dose.actual
+ const percent=100*(cells/target-1)
+ return {cells,percent:Math.abs(percent)<eps?0:percent}
+}
+function readingRows(item,m,t){
+ const [name,q,,,meta]=item
+ const label=esc(name)+(meta?'<small>'+esc(meta)+'</small>':'')
+ const target=`<td class="wm-target">${esc(targetVol(q))}</td>`
+ if(!m)return `<tr class="wm-caution"><th scope="row">${label}</th>${target}<td>${t('超出量程','Out of range')}</td></tr>`
+ const strokes=m.parts.map(([tool,v,,n],i)=>{
+   const amount=(i?'+ ':'')+vol(v)+(n>1?' × '+fmt(n):'')
+   return `<div class="wm-shot"><span class="wm-tool">${tool}</span><b>${esc(amount)}</b></div>`
+ }).join('')
+ const subtotal=count(m)>1?`<small>Σ ${esc(vol(m.actual))}</small>`:''
+ return `<tr class="wm-transfer"><th scope="row">${label}</th>${target}<td class="wm-amount">${strokes}${subtotal}${difference(m.delta,t)}</td></tr>`
+}
+function transferTable(lines,min,t,mode,options){
+ const rows=[]
  const groups=new Map()
- for(const [name,q,group,required] of lines){
+ for(const item of lines){
+   const [,q,group,required]=item
    if(!(q>0))continue
    const key=group||Symbol()
    if(!groups.has(key))groups.set(key,{title:group||'',items:[],required})
-   groups.get(key).items.push([name,q])
+   groups.get(key).items.push(item)
  }
- if(!groups.size)return ''
- const title=pipetteName(mode,t),units=t('枪型和读数（µL）','Dial settings (µL)')
+ if(!groups.size)return null
+ const title=mode==='precise'?t('主方案 · 偏差优先','Primary · smaller deviation'):t('备选 · 简便移液','Alternative · fewer draws'),units=t('枪型和读数（µL）','Dial settings (µL)')
  rows.push([],['Sartorius Tacta',title],[t('移液步骤','Transfer'),t('理论值','Target')+' (µL)',units,t('读数合计','Dial total')+' (µL)','Δ (µL)'])
+ const data=[...groups.values()].map(g=>{
+   const volumes=g.items.map(a=>a[1])
+   const plan=pipettePlan(volumes,min,mode)
+   return {...g,...plan}
+ })
+ const grouped=data.filter(g=>g.title)
+ const dose=data.find(g=>g.items[0][5]==='dose')
+ const batch=grouped.at(-1)
+ if(batch&&dose?.actual&&options.wells&&!options.combine)batch.required=dose.actual*options.wells
+ const perWell=g=>['dose','topup','dispense'].includes(g.items[0]?.[5])
+ const aliquots=data.filter(perWell)
+ const times=aliquots.every(g=>g.actual!=null)?sum(aliquots.map(g=>count(g.plans[0]))):0
+ const dispenses=t('每孔分装','Dispense')+(options.wells&&times?t(` · ${options.wells} 孔，每孔 ${times} 次`,` · ${options.wells} wells, ${times} ${times===1?'draw':'draws'}/well`):'')
+ const valid=data.every(g=>g.actual!=null)
+ const prep=valid?sum(data.filter(g=>!perWell(g)).flatMap(g=>g.plans.map(count))):0
+ const dispense=times*(options.wells||1)
+ const actions=[prep?t(`配液 ${prep} 次`,`Mix · ${prep} ${prep===1?'draw':'draws'}`):'',dispense?t(`分装 ${dispense} 次`,`Dispense · ${dispense} ${dispense===1?'draw':'draws'}`):''].filter(Boolean).join(' · ')
+ if(valid&&actions)rows.push([actions])
+ if(options.combine&&grouped.every(g=>g.actual!=null)){
+   const actual=Number(sum(grouped.map(g=>g.actual)).toFixed(2)),target=sum(grouped.map(g=>g.target))
+   const i=data.indexOf(batch)
+   data.splice(i+1,0,{title:t('两管及培养基合计','Both tubes and medium'),items:[],plans:grouped.flatMap(g=>g.plans),
+     required:aliquots[0]?.actual*options.wells,actual,target,delta:Math.abs(actual-target)<eps?0:actual-target})
+ }
+ // Stage volumes must cover what will actually be drawn by the next stage.
+ for(let i=0;i<grouped.length-1;i++){
+   const stock=grouped[i].items[0][5]
+   if(typeof stock!=='number')continue
+   const next=grouped[i+1]
+   const dest=next.items[0][5]===stock?next:batch
+   const used=dest.plans[dest===batch?stock:0]?.actual
+   if(used)grouped[i].required=used
+ }
  const html=[]
- for(const {title:group,items,required} of groups.values()){
-   const {plans,target,actual,delta}=pipettePlan(items.map(a=>a[1]),min,mode)
+ let priorSection=null,flagged=false
+ const warning=issue=>{
+   flagged=true
+   rows.push([t('复核','Review'),issue])
+   html.push(`<tr><td class="wm-caution" colspan="3">${esc(issue)}</td></tr>`)
+ }
+ for(const {title:group,items,required,plans,target,actual,delta} of data){
    if(group)rows.push([group])
-   const transfers=items.map(([name,q],i)=>{
-     const m=plans[i],str=m?dialText(m):t('超出量程，请核对','Outside range, review')
-     const diff=m?showDelta(m.delta):'—'
+   const section=group||(perWell({items})?dispenses:t('单独移取','Separate transfers'))
+   const label=section===priorSection?'':section
+   priorSection=section
+   if(!group&&label)rows.push([label])
+   if(label)html.push(`<tr class="wm-subhead"><th colspan="3">${esc(label)}</th></tr>`)
+   items.forEach((item,i)=>{
+     const [name,q]=item,m=plans[i]
+     const str=m?dialText(m):t('超出量程，请核对','Outside range, review')
      rows.push([name,Number(q.toPrecision(12)),str,m?m.actual:'—',m?Number(m.delta.toPrecision(8)):'—'])
-     const info=details||(!group&&m&&Math.abs(m.delta)>eps)?`<small>${t('理论值 ','Target ')}${esc(vol(q))} · Δ ${esc(diff)} µL</small>`:''
-     return `<div class="wm-reading${m?'':' wm-caution'}"><span>${esc(name)}</span><span><b>${esc(str)}</b>${info}</span></div>`
-   }).join('')
-   let foot=''
+     // A ready-to-use solution needs enough supply, not another bulk transfer.
+     if(m&&item[6]){
+       const supply=t('备液量（含预留）','Supply incl. extras')
+       const amount=Number((m.actual*item[6]).toPrecision(12))
+       rows.push([name+' · '+supply,amount,'µL'])
+       const shown=item.slice()
+       shown[4]=supply+' '+vol(amount)
+       html.push(readingRows(shown,m,t))
+     }else html.push(readingRows(item,m,t))
+   })
    if(group&&actual!=null){
-     const label=t('读数合计','Dial total')
-     rows.push([label,Number(target.toPrecision(12)),'',actual,Number(delta.toPrecision(8))])
-     foot=`<div class="wm-balance">${t('目标 ','Target ')}${esc(shortVolume(target))} · ${label} ${vol(actual)} · Δ ${esc(showDelta(delta))} µL</div>`
+     const n=sum(plans.map(count))
+     rows.push([t('读数合计','Dial total'),Number(target.toPrecision(12)),'',actual,Number(delta.toPrecision(8))])
+     html.push(`<tr class="wm-balance"><th scope="row">${t('合计','Total')}<small>${n}${t(' 次取液',n===1?' draw':' draws')}</small></th><td class="wm-target">${esc(targetVol(target))}</td><td><b>${vol(actual)}</b>${difference(delta,t,true)}</td></tr>`)
    }
-   const issue=actual==null?t('有组分超出移液范围，不能按此表直接配制。','A transfer is out of range. Review before preparing.'):required!=null&&actual<required-eps?t('读数合计不足以完成分装，请增加预留或调整用量。','Dial total is short of the required volume. Increase the reserve or adjust volumes.'):''
-   if(issue){rows.push([t('复核','Review'),issue]);foot+=`<div class="wm-caution">${issue}</div>`}
-   html.push(`<div class="wm-readgroup">${group?`<strong>${esc(group)}</strong>`:''}${transfers}${foot}</div>`)
+   if(actual==null)warning(t('有组分超出移液范围，不能按此表直接配制。','A transfer is out of range. Review before preparing.'))
+   else if(required!=null&&actual<required-eps)warning(t('读数合计不足以完成分装，请增加预留或调整用量。','Dial total is short of the required volume. Increase the reserve or adjust volumes.'))
+ }
+ let footer=''
+ if(options.seed){
+   const {stock,target}=options.seed
+   const result=seedEstimate(stock,target,grouped.slice(0,-1),batch,dose)
+   if(result){
+     const {cells,percent}=result
+     const pct=percent===0?'0%':(percent>0?'+':'−')+(Math.abs(percent)<.001?'<0.001':fmt(Number(Math.abs(percent).toFixed(3))))+'%'
+     const name=t('预计接种密度','Estimated seeding density'),deviation=t('偏差','Deviation')
+     const value=cells<1?'<1':fmt(Math.round(cells))
+     rows.push([name,Number(cells.toPrecision(12)),'cells/well',deviation+' (%)',Number(percent.toPrecision(8))])
+     footer=`<div class="wm-estimate"><span>${name} <b>≈ ${esc(value)} cells/well</b></span><span>${deviation} ${esc(pct)}</span></div>`
+   }
  }
  rows.push([])
- return `<section class="wm-readings"><div class="wm-readhead"><b>${title}</b><span>Tacta · ${units}</span></div>${html.join('')}</section>`
+ const section=options.heading||t('配液与分装','Mix and dispense')
+ const caption=mode==='precise'?section:t('简便移液','Fewer draws')
+ const table=`<table class="wm-prep${mode==='precise'?'':' wm-alt-table'}" aria-label="${esc(caption)}"><thead><tr><th scope="col">${t('组分','Component')}</th><th scope="col">${t('理论量','Target')}</th><th scope="col">${t('移液操作','Pipetting')}</th></tr></thead><tbody>${html.join('')}</tbody></table>${footer}`
+ return {section,table,rows,valid,flagged,actions,strokes:prep+dispense}
 }
-function dials(plan,names,solvent,t,required){
+function dialTable(lines,min,t,rows,options={}){
+ const main=transferTable(lines,min,t,'precise',options)
+ if(!main)return ''
+ const other=transferTable(lines,min,t,'simple',options)
+ rows.push(...main.rows)
+ const caption=main.valid?main.actions:t('请核对量程','Check ranges')
+ let alternative=''
+ if(main.valid&&other.valid&&other.strokes<main.strokes){
+   rows.push(...other.rows)
+   const label=t('简便移液','Fewer draws')
+   const alert=other.flagged?t(' · 量不足',' · Short volume'):''
+   alternative=`<details class="wm-alternative"><summary>${label}<span>${esc(other.actions+alert)}</span></summary><div>${other.table}</div></details>`
+ }
+ return `<section class="wm-mix"><div class="wm-mix-head"><strong>${esc(main.section)}</strong><span>${esc(caption)}</span></div>${main.table}${alternative}</section>`
+}
+function dials(plan,names,solvent,t,required,meta=[]){
  const lines=[]
  for(const step of plan.steps)step.stages.forEach((s,i)=>{
    const desc=names[step.i]+t(' 中间液 ',' dilution ')+(i+1)
-   lines.push([desc,s.take,desc,s.used],[desc+' · '+solvent,s.dilute,desc,s.used])
+   const source=i?t('上一步中间液','Previous dilution'):names[step.i]
+   lines.push([source,s.take,desc,s.used,'',step.i],[solvent,s.dilute,desc,s.used])
  })
  const group=solvent?t('整批配液','Batch mix'):''
- plan.transfers.forEach((v,i)=>lines.push([names[i]+(plan.factors[i]>1?t(' 中间液',' intermediate'):''),v,group,required]))
+ plan.transfers.forEach((v,i)=>lines.push([names[i]+(plan.factors[i]>1?t(' 中间液',' intermediate'):''),v,group,required,meta[i]]))
  if(solvent)lines.push([solvent,plan.diluent,group,required])
  return lines
 }
 
-return {toolsizes, setting, pipetteName, modePicker, shortVolume, pipettePlan, dialTable, dials};
+return {toolsizes, setting, calculationDetails, shortVolume, pipettePlan, seedEstimate, dialTable, dials};
 })();
 
 // art.mjs
@@ -1453,7 +1580,7 @@ return {plateArt};
 
 // immuno.mjs
 const wm_immuno = (() => {
-const {dialTable,dials,shortVolume} = wm_pipette;
+const {dialTable,dials,shortVolume,calculationDetails} = wm_pipette;
 const {idsFor,primaries,secondaries} = wm_math;
 const {esc,fmt,vol,icon,labels,errors} = wm_ui;
 const unitName=s=>s.dye+' anti-'+s.host
@@ -1583,24 +1710,28 @@ function ifResult(d,r,lang,fieldName,dial=false,workflow=false){
     const amounts=q=>byVolume?[num(q)]:[num(q/count),num(q)]
     rows.push([columns[0],...(byVolume?[]:[columns[1]+' (µL)']),columns[2]+' (µL)',t('最终稀释','Final dilution'),t('标记','Marker'),...(j>=2?[]:j?['Specificity','Channel','Location']:['Primary host','Product','URL'])])
     const line=(name,q,color,meta='',ratio='—',end=false)=>`<tr ${end?'class="total"':''}><th scope="row">${color?`<span class="dot ${color}"></span>`:''}${esc(name)}${meta?`<small>${esc(meta)}</small>`:''}</th><td>${byVolume?ratio:esc(shortVolume(q/count))}</td><td>${ph?displayVolume(q):esc(shortVolume(q))}</td></tr>`
+    const metadata=[]
     const tbl=keys.map((k,i)=>{
       const m=primaries[r.ids[i]],s=secondaries[k],ratio='1:'+fmt(ratios[i]).replaceAll(',','')
       const suffix=factors[i]>1?t(' 中间液',' intermediate'):''
       const name=namesInTable[i]+suffix
       const desc=j===3?[r.culture,channel].filter(Boolean):j===2?[t('单独配制','Separate mix')]:j?[m.name,s.channel]:[m.host]
       const meta=(byVolume?desc:[...desc,ratio]).join(' · ')
+      metadata.push([...desc,ratio].join(' · '))
       const detail=j===3?[r.culture]:j===2?['DAPI']:j?[m.name,'anti-'+s.host,s.channel,s.location]:[m.name,m.host,m.product,m.url]
       rows.push([name,...amounts(transfers[i]),ratio,...detail])
       return line(name,transfers[i],j===3?'dyePhalloidin':j===2?'dyeDAPI':j?'dye'+s.dye:k==='ki'?'green':'violet',meta,ratio)
     }).join('')
     rows.push([buffer,...amounts(diluent)],[total,...amounts(plan.total)])
-    const lines=dials(plan,namesInTable,buffer,t,byVolume?plan.total:dose*(count-r.extra))
-    if(!byVolume)lines.push([t('每孔分装','Per well'),dose])
-    const guide=dialTable(lines,r.min,t,rows,d.pipetting,dial)
-    return `<section class="mixGroup" ><div class="stageHeader"><h3>${names[j]}</h3><span>${countText}</span></div>
+    const lines=dials(plan,namesInTable,buffer,t,byVolume?plan.total:dose*(count-r.extra),metadata)
+    if(!byVolume)lines.push([t('每孔分装','Per well'),dose,'',null,'','dose'])
+    const guide=dialTable(lines,r.min,t,rows,{wells:byVolume?0:count-r.extra,heading:names[j]})
+    const theory=`${prep.length?`<div class="stages"><h3>${t('中间液理论用量','Intermediate targets')}</h3>${prep.map(v=>`<p>${esc(v)}</p>`).join('')}</div>`:''}
+    <table><thead><tr>${columns.map(c=>`<th scope="col">${c}</th>`).join('')}</tr></thead><tbody>${tbl}${line(buffer,diluent,'blue')}${line(total,plan.total,'','','',true)}</tbody></table>`
+    const prepNote=prep.length?t(' · 各中间液分开配制，请核对稀释液相容性。',' · Prepare intermediates separately and check diluent compatibility.'):''
+    return `<section class="mixGroup">
     ${warn.map(w=>`<div class="callout warning">${icon('alert',18)}${esc(w)}</div>`).join('')}
-    ${prep.length?`<div class="stages"><h3>${icon('dilute',18)}${t('先配中间液','Make intermediates first')}</h3>${prep.map(v=>`<p>${esc(v)}</p>`).join('')}</div>`:''}
-    <table aria-label="${names[j]}"><thead><tr>${columns.map(c=>`<th scope="col">${c}</th>`).join('')}</tr></thead><tbody>${tbl}${line(buffer,diluent,'blue')}${line(total,plan.total,'','','',true)}</tbody></table>${guide}</section>`
+    <div class="wm-hint">${esc(countText+prepNote)}</div>${guide}${calculationDetails(t,theory)}</section>`
   }
   const stats=ph?[[t('培养条件','Culture'),r.culture,''],[t('终稀释比','Dilution'),'1:'+r.stain.ratios[0],''],[t('染色液总量','Phalloidin'),fmt(r.stain.total),'µL']]:[r.primary,r.secondary,r.nuclear].map((p,j)=>[[t('一抗总量','Primary mix'),t('二抗总量','Secondary mix'),t('DAPI 总量','DAPI mix')][j],fmt(p.total),'µL'])
   if(r.phMix)stats.splice(2,0,['Phalloidin',fmt(r.phMix.total),'µL'])
@@ -1629,10 +1760,10 @@ return {secName, targetName, volumeKeys, panels, phChannels, channelChoices, phN
 
 // sheet.mjs
 const wm_sheet = (() => {
-const {dialTable,dials,shortVolume} = wm_pipette;
+const {dialTable,dials,shortVolume,calculationDetails} = wm_pipette;
 const {icon,esc,fmt,vol,errors,dyeLabel} = wm_ui;
 const {number} = wm_math;
-const cell=v=>/^[\s]*[=+@\-]/.test(String(v))?"'"+v:String(v)
+const cell=v=>typeof v==='number'&&Number.isFinite(v)?String(v):/^[\s]*[=+@\-]/.test(String(v))?"'"+v:String(v)
 const asCSV=rows=>rows.map(row=>row.map(v=>'"'+cell(v).replaceAll('"','""')+'"').join(',')).join('\r\n')
 const asText=rows=>rows.map(row=>row.map(v=>cell(v).replace(/[\r\n\t]/g,' ')).join('\t')).join('\n')
 const num=v=>Number(v.toPrecision(12))
@@ -1644,7 +1775,7 @@ function buildResult(mode,d,r,lang,title,label,dial=false){
   const keyLabel=k=>dyeLabel(k,label(k))
   const n=number(d.wells)+number(d.extra),v=number(d.vol)
   const wells=t('配制孔数','Batch size')
-  const totalLabel=isSeed?t('悬液总量','Suspension'):stain?t('工作液总量','Total solution'):t('工作液总量','Total mix')
+  const totalLabel=isSeed?t('目标悬液量','Target volume'):stain?t('目标工作液量','Target volume'):t('目标工作液量','Target volume')
   const wellsUnit=t('孔','wells')
   const device=t('最小移液量','Pipette minimum')
   const modeFormula=isSeed?[
@@ -1672,7 +1803,7 @@ function buildResult(mode,d,r,lang,title,label,dial=false){
   let stats=[[wells,fmt(n),wellsUnit]],lines=[],instructions=[],info=[],warnings=[]
   if(isSeed){
     const kind=d.kind==='split'?t('分步接种','Two steps'):t('一次加满','One step')
-    stats.push([t('总细胞数','Total cells'),fmt(r.cells),''],[totalLabel,fmt(r.total),'µL'])
+    stats.push([t('目标细胞数','Target cells'),fmt(r.cells),''],[totalLabel,fmt(r.total),'µL'])
     rows.push([label('kind'),kind,label('dose'),vol(r.unit)],[label('stock'),d.stock+' cells/mL',label('density'),d.density+' cells/well'],[t('总细胞数','Total cells'),r.cells,t('悬液浓度','Suspension'),fmt(r.strength)+' cells/mL'])
     if(d.example)rows.push([t('原液为历史示例，请替换为本次计数。','Example stock. Replace with the current count.')])
     instructions.push(r.top?t(`每孔先加 ${vol(r.unit)} 细胞悬液，再补 ${vol(r.top)} 培养基。`,`Add ${vol(r.unit)} suspension per well, then top up with ${vol(r.top)} medium.`):t(`混匀后每孔加入 ${vol(r.unit)} 细胞悬液，无需补液。`,`Mix and dispense ${vol(r.unit)} suspension per well. No top-up needed.`))
@@ -1742,19 +1873,28 @@ function buildResult(mode,d,r,lang,title,label,dial=false){
   }).join('')}</tbody></table>`
   rows.push([],...warnings.map(x=>[t('注意','Caution'),x]),...instructions.map(x=>[x]),...info.map(x=>[x]))
   const direct=blue&&r.added&&!r.warnings.includes('usePremix')
-  const dialLines=dials(r,names,direct?'':buffer,t,r.wells*r.unit)
-  if(isSeed&&r.top)dialLines.push([t('单独补加培养基','Separate top-up'),r.top*n],[t('每孔补液','Top-up per well'),r.top])
-  dialLines.push([t('每孔分装','Per well'),direct?r.dye:r.unit])
-  const guide=dialTable(dialLines,r.min,t,rows,d.pipetting,dial)
+  const dialLines=direct?[]:dials(r,names,isSeed&&r.top?lines[1][0]:buffer,t,r.wells*r.unit)
+  const doseName=direct?t('每孔加 alamarBlue','alamarBlue per well'):isSeed?t('每孔加细胞悬液','Suspension per well'):t('每孔分装','Per well')
+  dialLines.push([doseName,direct?r.dye:r.unit,'',null,'','dose',direct?n:0])
+  if(isSeed&&r.top)dialLines.push([t('每孔补液','Top-up per well'),r.top,'',null,'','topup',n])
+  const seed=isSeed?{stock:number(d.stock),target:r.cells/r.n}:null
+  const guide=dialTable(dialLines,r.min,t,rows,{wells:r.wells,seed,heading:stain?finalLabel:null})
   const actionBar=`<div class="buttons"><button data-action="copy" class="primary">${icon('copy',18)}${t('复制配液表','Copy table')}</button><button data-action="download" class="secondary">${icon('download',19)}${t('下载 CSV','Download CSV')}</button></div>`
-  const note=`<div class="instructions">${icon('dilute',21)}<div><div>${esc(instructions[0])}</div><small>${esc(info[0])}</small></div></div>`
+  const theoryNote=`<div class="instructions">${icon('dilute',21)}<div><div>${esc(instructions[0])}</div><small>${esc(info[0])}</small></div></div>`
+  const explain=isSeed?t('预计接种密度按各次读数估算，假设悬液混匀。偏差相对于目标每孔细胞数计算，未计入实际移液误差。','Estimated cells per well use the dial settings and assume a uniform suspension. Deviation is relative to the target and excludes handling error.'):''
+  const hint=direct?t(`每孔已有 ${vol(r.media)} 培养基，只需加入 alamarBlue。`,`Each well already contains ${vol(r.media)} medium. Add only alamarBlue.`):
+    stain&&r.retained?t(`每孔保留 ${vol(r.retained)} 无染料液体，再加入工作液。`,`Retain ${vol(r.retained)} of dye-free liquid per well before adding the working solution.`):
+    isSeed&&r.top?t('混匀后分装，再单独补加培养基。','Mix and dispense, then add the medium top-up.'):''
+  const note=hint?`<div class="wm-hint">${esc(hint)}</div>`:''
+  const caution=stages?block('warning',t(`先用${buffer}配制中间液，请核对相容性。整批配液时只取表中所列的中间液用量。`,`Make the intermediates first using ${buffer}. Check compatibility and transfer only the indicated amounts into the batch.`)):''
+  const theory=calculationDetails(t,stages+table+theoryNote+(explain?'<p>'+explain+'</p>':''))
   let time=''
   if(blue&&r.incubation!=null){
     const label=t('孵育时长','Incubation time'),amount=fmt(r.incubation)+' '+r.incubationU
     rows.splice(1,0,[label,amount])
     time=`<div class="wm-duration"><span>${label}</span><strong>${amount}</strong></div>`
   }
-  return {rows,html:metrics(stats)+time+warnings.map(x=>block('warning',x,'alert')).join('')+stages+table+note+guide+actionBar+formula()}
+  return {rows,html:metrics(stats)+time+warnings.map(x=>block('warning',x,'alert')).join('')+caution+note+guide+theory+actionBar+formula()}
 }
 
 return {asCSV, asText, buildResult};
@@ -2528,7 +2668,7 @@ const {trial,seedSets,stamp} = wm_experiment;
 const {esc,fmt,vol,labels,errors,dyeLabel} = wm_ui;
 const {ifResult} = wm_immuno;
 const {buildResult} = wm_sheet;
-const {dialTable,shortVolume} = wm_pipette;
+const {dialTable,shortVolume,calculationDetails} = wm_pipette;
 
 const titles={
  seed:['细胞接种','Cell seeding','seed'],ecm:['ECM 包埋','Encapsulation','grid'],tx:['siRNA 转染','siRNA transfection','dilute'],
@@ -2595,7 +2735,7 @@ const changed=(s,x)=>{
  const copy={...x};relink(s,copy);return copy.signature!==x.signature
 }
 function extraMix(x,n,count,t,dial){
- const d=x.d,rows=[],texts=[],warnings=[],sections=[],settings=[]
+ const d=x.d,rows=[],texts=[],warnings=[],sections=[],settings=[],sampleNotes=[]
  const fail=message=>{throw new Error(message)}
  const q=(k,name,zero=false,whole=false)=>{
    const v=number(d[k])
@@ -2608,10 +2748,11 @@ function extraMix(x,n,count,t,dial){
  const blk=(heading,items,group=heading)=>{
    const lines=items.map(([name,v,k=batch,unit='µL',sum=false])=>{
      if(!Number.isFinite(v)||v<0||v*k>1e15)fail(t('参数超出计算范围','Values out of range'))
-     if(!sum&&unit==='µL'&&v>0){
+     if(!sum&&unit==='µL'&&v>0&&group!==null){
        if(v*k<min-1e-10)warnings.push(t(name+' 的整批体积低于移液下限。请调整批量或核对已验证的预稀释方案。',name+' is below the transfer minimum for this batch. Review batch size or a validated predilution.'))
        settings.push([name,v*k,group])
      }
+     if(unit!=='µL')sampleNotes.push(name+' · '+t('每孔 ','Per well ')+fmt(v)+' '+unit+' · '+t('共 ','Total ')+fmt(v*k)+' '+unit)
      const parts=[name,fmt(v)+' '+unit,fmt(v*k)+' '+unit]
      const display=unit==='µL'?[name,shortVolume(v),shortVolume(v*k)]:parts
      return {parts,sum,display}
@@ -2620,7 +2761,7 @@ function extraMix(x,n,count,t,dial){
    sections.push(`<div class="wf-sect"><h4>${esc(heading)}</h4><table><thead><tr>${header.map(v=>`<th>${v}</th>`).join('')}</tr></thead><tbody>${lines.map(({display:parts,sum})=>`<tr class="${sum?'total':''}"><th>${esc(parts[0])}</th><td>${esc(parts[1])}</td><td>${esc(parts[2])}</td></tr>`).join('')}</tbody></table></div>`)
  }
  const text=v=>texts.push(v)
- const aliquot=(name,v)=>{if(v>0){settings.push([name,v]);if(v<min-1e-10)warnings.push(name+t(' 低于单孔移液下限。',' is below the per-well minimum.'))}}
+ const aliquot=(name,v,ready=false)=>{if(v>0){settings.push([name,v,'',null,'','dispense',ready?batch:0]);if(v<min-1e-10)warnings.push(name+t(' 低于单孔移液下限。',' is below the per-well minimum.'))}}
  let volume=null,gel=null,addition=null,summary=''
  text(t(`${count} 个实验孔 + ${fmt(extra)} 个预留孔当量 · 按 ${fmt(batch)} 孔配制`,`${count} ${count===1?'well':'wells'} + ${fmt(extra)} extra · prepare for ${fmt(batch)} well equivalents`))
  if(x.type==='tx'){
@@ -2698,19 +2839,21 @@ function extraMix(x,n,count,t,dial){
    const premix=sph?remain:g
    blk(name,[...comps,...(!sph&&liquid?[[t('上方细胞悬液','Suspension above'),liquid,batch,'µL',true]]:[]),[sph?t('无球胶液小计','Premix without spheroids'):t('含细胞凝胶小计','Cell-laden gel'),premix,batch,'µL',true]])
    if(sph)text(t(`每孔 ${vol(remain)} 预混胶液 + ${vol(liquid)} 随球液体，合计 ${vol(g)}。`,`Per well, ${vol(remain)} premix + ${vol(liquid)} carryover = ${vol(g)}.`))
-   blk(t('另计覆盖液','Separate overlay'),[[t('覆盖培养基','Overlay medium'),over]])
-   aliquot(t('分装胶液','Dispense gel'),premix);aliquot(t('分装覆盖液','Dispense overlay'),over)
+   blk(t('另计覆盖液','Separate overlay'),[[t('覆盖培养基','Overlay medium'),over]],null)
+   aliquot(t('分装胶液','Dispense gel'),premix);aliquot(t('分装覆盖液','Dispense overlay'),over,true)
    volume=over;gel=g;summary=d.material+' · '+vol(g)+' + '+vol(over)
  }else{
    const v=q('vol',t('每孔体积','volume per well'))
    const name=d.medium||t('培养基','Medium')
-   blk(x.type==='seed'?t('无细胞空白孔','Cell-free blank'):d.mode==='add'?t('原液上补加','Add to existing'):t('全量换液','Full replacement'),[[name,v]])
+   blk(x.type==='seed'?t('无细胞空白孔','Cell-free blank'):d.mode==='add'?t('原液上补加','Add to existing'):t('全量换液','Full replacement'),[[name,v]],null)
    if(d.mode==='add')addition=v
    else volume=v
-   aliquot(t('单孔分装','Per well'),v);summary=name+' · '+vol(v)
+   aliquot(name,v,true);summary=name+' · '+vol(v)
  }
- const guide=dialTable(settings,min,t,rows,d.pipetting,dial)
- return {rows:[...texts.map(v=>[v]),...rows],html:texts.map(v=>`<p>${esc(v)}</p>`).join('')+sections.join('')+guide,warnings,volume,gel,addition,summary}
+ const heading=x.type==='seed'?t('无细胞空白孔','Cell-free blank'):x.type==='media'?(d.mode==='add'?t('补加培养基','Add medium'):t('全量换液','Full replacement')):null
+ const guide=dialTable(settings,min,t,rows,{combine:x.type==='tx',wells:count,heading})
+ const notes=[...texts,...sampleNotes].map(v=>`<p>${esc(v)}</p>`).join('')
+ return {rows:[...texts.map(v=>[v]),...rows],html:notes+guide+calculationDetails(t,sections.join('')),warnings,volume,gel,addition,summary}
 }
 
 function normal(x,ref,previous,t,dial){
@@ -2885,7 +3028,6 @@ return {titles, dhRef, lunaRef, typeName, stepName, makeStep, pipeline, referenc
 const wm_record = (() => {
 const {linksFor,recipeLinks} = wm_library;
 const {usedWells,ungroupedWells,sizeOf,plateLabel,plateTitle,plateKeys,densityMap,densityGroups,axes,shapes,ranges,label,current,groupWells} = wm_layout;
-const {modePicker} = wm_pipette;
 const {esc,vol} = wm_ui;
 const {ink} = wm_plot;
 const {runWorkflow,titles,typeName,branches} = wm_work;
@@ -2988,7 +3130,7 @@ function routes(s,list,t){
  if(lines.length<2||!list.length)return ''
  return '<div class="wf-routes"><h4>'+t('各组路径','Paths by well')+'</h4>'+lines.map(row=>`<div><b>${esc([...row.names].join(' / '))} · ${ranges(row.wells)}</b><div>${row.path.map(r=>esc('#'+(r.i+1)+' '+r.title)).join(' → ')||t('未安排','Unassigned')}</div></div>`).join('')+'</div>'
 }
-function reportBody(s,t,dial,whole=false,editable=false){
+function reportBody(s,t,dial,whole=false){
  const list=runWorkflow(s,t,dial),links=whole?[]:linked(s,list,t,dial),all=[...list,...links.flatMap(v=>v[1])],missing=all.filter(r=>r.error).length,flags=all.filter(r=>r.warnings.length).length
  return `<article class="wf-paper"><div class="wf-over">WELLMIX　 /　 ${esc(plateTitle(s))}　 /　 ${sizeOf(s.plateType)}-WELL　 /　 ${esc(s.experimentDate)}</div>
  <h2>${esc(s.projectName||t('实验清单','Experiment run sheet'))}</h2>
@@ -3003,27 +3145,57 @@ function reportBody(s,t,dial,whole=false,editable=false){
  <div class="wf-route">${list.map(r=>`<a href="#ws-${whole?s.plateType+'-':''}${r.i}">${r.i+1}　${esc(r.title)}${r.x.when?' · '+esc(r.x.when):''}${r.error?' *':''}</a>`).join('')}</div>
  ${list.map(r=>`<section class="wf-page" id="ws-${whole?s.plateType+'-':''}${r.i}"><div class="wf-over">STEP ${String(r.i+1).padStart(2,'0')}　 /　 ${typeName(r.x,t)}</div>
  <h3>${esc(r.title)} ${r.x.when?' · '+esc(r.x.when):''}</h3>
- ${editable&&!['legacy','note'].includes(r.x.type)?modePicker(r.x.d,t,'report',r.i):''}
  ${recipeLinks(s,r.x,t)}<div class="wf-desc">${description(s,r,t).map(w=>'<div>'+esc(w)+'</div>').join('')}</div>
  ${r.x.note?'<p class="wf-notes">'+esc(r.x.note)+'</p>':''}${resultsBlock(r,t)}</section>`).join('')}
  </article>`
 }
-const reportCSS=`.wm-readings{margin:14px 0 16px;padding:0 14px 4px;border:1px solid #cce4e1;border-radius:12px;color:#244456;background:#f8fcfb;font-size:.89rem;line-height:1.45;text-align:left;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
-.wm-readhead,.wm-reading,.wm-mode{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
-.wm-readhead{padding:11px 0 9px;color:#006c64;break-after:avoid}
-.wm-readhead span,.wm-balance,.wm-reading small{font-size:.83rem;color:#466374}
-.wm-readgroup{padding:7px 0;border-top:1px solid #d9e8e7;break-inside:avoid}
-.wm-readgroup>strong{display:block;margin:0 0 3px;font-size:.83rem;color:#506a78}
-.wm-reading{padding:3px 0;gap:4px 10px}
-.wm-reading>span:last-child{text-align:right;margin-left:auto}
-.wm-reading b{font-weight:630;font-size:.94rem;color:#065f5b}
-.wm-reading small{display:block;margin-top:2px}
-.wm-balance{padding:6px 0 1px}
-.wm-caution,.wm-caution b{color:#873c09;background:#fff2df}
-.wm-caution{padding:6px 9px;margin-top:4px;border-radius:6px}
-@media(max-width:500px){.wm-readings{font-size:.84rem;padding-inline:10px}.wm-reading b{font-size:.87rem}.wm-readhead span,.wm-balance,.wm-reading small{font-size:.78rem}}
-@media print{.wm-mode{display:none!important}.wm-readings{break-inside:auto}.wm-readgroup{break-inside:avoid}}
-.wf-paper .wm-densities tr>*{text-align:left}.wf-paper .wm-densities tr>*:first-child{width:28%}.wf-paper .wm-densities tr>*:nth-child(2){width:18%}.wf-batch{border-top:2px solid #b5dcd9;margin-top:15px}.wf-batch>h4{color:#02685f;background:#edf8f6;padding:8px 10px;border-radius:6px;break-after:avoid}.wm-duration{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#e9f6f3;color:#085951;border-left:3px solid #007e73;border-radius:6px;margin:10px 0;padding:9px 13px;break-inside:avoid}.wf-paper .wm-links{display:flex;flex-wrap:wrap;gap:8px 20px;background:#f0f7f7;padding:10px 12px;margin:10px 0;font-size:.93em}.wf-paper .wm-links a{color:#006c63;text-decoration:underline;text-underline-offset:3px;font-weight:600}
+const prepCSS=`.wm-mix{margin:14px 0 0;min-width:0;font-variant-numeric:tabular-nums;color:#18394a;container-type:inline-size}
+.wm-mix-head,.wm-alternative>summary{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 10px;margin:10px 0;break-after:avoid}
+.wm-mix-head>strong{font-size:1rem;color:#153747;line-height:1.32;overflow-wrap:anywhere}
+.wm-mix-head>span,.wm-alternative>summary>span{font-size:.85rem;color:#476573;margin-left:auto;font-weight:480}
+.wm-mix .wm-prep{width:100%;margin:0;line-height:1.4;border-spacing:0;table-layout:fixed}
+.wm-mix .wm-prep th,.wm-mix .wm-prep td{font-variant-numeric:tabular-nums;overflow-wrap:anywhere;padding:10px 9px;vertical-align:middle;border-bottom:1px solid #e1ebee}
+.wm-mix .wm-prep tr th:first-child{width:31%;text-align:left}
+.wm-mix .wm-prep thead tr th:nth-child(2){width:27%;text-align:right}
+.wm-mix .wm-prep thead tr th:last-child{width:42%;text-align:right}
+.wm-mix .wm-prep thead th{font-size:.9em;color:#4d6473;font-weight:550;background:#f2f6f8}
+.wm-mix .wm-prep .wm-subhead th{font-size:.87em;color:#116f69;background:#f1f9f7;padding-block:6px;font-weight:600;letter-spacing:.015em}
+.wm-mix .wm-prep .wm-transfer th{color:#244559;font-weight:480}
+.wm-mix .wm-prep .wm-target{color:#466174;text-align:right;font-size:.95em}
+.wm-mix .wm-prep .wm-amount{color:#102f41;text-align:right}
+.wm-mix .wm-shot{display:flex;align-items:baseline;flex-wrap:wrap;justify-content:flex-end;gap:0 11px;line-height:1.5}
+.wm-mix .wm-shot+.wm-shot{margin-top:3px}
+.wm-mix .wm-shot b{font-weight:670}
+.wm-mix .wm-tool{color:#006f66;font-size:.92em;font-weight:560}
+.wm-mix .wm-prep small{display:block;font-size:.86em;color:#536c7b;font-weight:430;margin:3px 0 0;line-height:1.4}
+.wm-mix .wm-prep .wm-delta{font-weight:520;color:#82500f}
+.wm-mix .wm-prep .wm-balance>*{font-weight:650;color:#174354}
+.wm-mix .wm-balance .wm-delta:only-child{color:#466174}
+.wm-estimate{display:flex;gap:5px 12px;justify-content:space-between;align-items:baseline;flex-wrap:wrap;padding:11px 12px;margin:12px 0 0;border-radius:9px;background:#e9f7f4;color:#075f59;font-size:.9rem;line-height:1.5}
+.wm-estimate b{font-size:1.07em;font-weight:670;white-space:nowrap}
+.wm-hint{margin:9px 0 0;color:#486877;font-size:.87rem;line-height:1.5}
+.wm-prep .wm-caution,.wm-prep .wm-caution td,.wm-prep .wm-caution th{color:#873c09;background:#fff2df;font-size:.94em;text-align:left}
+.wm-theory,.wm-alternative{border:0;margin:1px 0 9px;line-height:1.45;font-size:.89rem;color:#4a6477}
+.wm-alternative{border-bottom:1px solid #e4ecee;margin:5px 0 0}
+.wm-theory>summary,.wm-alternative>summary{display:flex;align-items:center;justify-content:flex-start;margin:0;list-style:none;gap:6px 9px;min-height:44px;font-weight:550;cursor:pointer;color:#106964}
+.wm-theory>summary:before,.wm-alternative>summary:before{display:block;content:'';width:6px;height:6px;margin-inline:2px;border:solid currentColor;border-width:0 1.7px 1.7px 0;transform:rotate(-45deg)}
+.wm-theory[open]>summary:before,.wm-alternative[open]>summary:before{transform:rotate(45deg) translateY(-2px)}
+.wm-theory>div,.wm-alternative>div{padding:4px 0 9px}
+.wm-theory>div>p{font-size:.93em;line-height:1.55}
+@container(max-width:430px){
+ .wm-mix-head>strong{font-size:.91rem}
+ .wm-mix-head>span,.wm-alternative>summary>span{font-size:.78rem}
+ .wm-mix .wm-prep{font-size:.84rem}
+ .wm-mix .wm-prep th,.wm-mix .wm-prep td{padding:8px 4px}
+ .wm-mix .wm-shot{gap:0 5px}
+ .wm-mix .wm-prep tr th:first-child{width:28%}
+ .wm-mix .wm-prep thead tr th:nth-child(2){width:30%}
+ .wm-mix .wm-prep thead tr th:last-child{width:42%}
+ .wm-estimate{font-size:.83rem;padding:9px 8px;gap:2px 8px}
+}
+@media print{.wm-theory:not([open]),.wm-alternative:not([open]){display:none!important}.wm-mix{container-type:normal}.wm-mix-head,.wm-subhead{break-after:avoid}.wm-prep tr,.wm-estimate{break-inside:avoid}}
+`
+const reportCSS=`.wf-paper .wm-densities tr>*{text-align:left}.wf-paper .wm-densities tr>*:first-child{width:28%}.wf-paper .wm-densities tr>*:nth-child(2){width:18%}.wf-batch{border-top:2px solid #b5dcd9;margin-top:15px}.wf-batch>h4{color:#02685f;background:#edf8f6;padding:8px 10px;border-radius:6px;break-after:avoid}.wm-duration{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#e9f6f3;color:#085951;border-left:3px solid #007e73;border-radius:6px;margin:10px 0;padding:9px 13px;break-inside:avoid}.wf-paper .wm-links{display:flex;flex-wrap:wrap;gap:8px 20px;background:#f0f7f7;padding:10px 12px;margin:10px 0;font-size:.93em}.wf-paper .wm-links a{color:#006c63;text-decoration:underline;text-underline-offset:3px;font-weight:600}
 .wf-paper{color:#193649;line-height:1.55;font:normal 15px/1.59 system-ui,sans-serif;overflow-wrap:anywhere}
 .wf-paper .wf-over{font-size:12px;letter-spacing:1.8px;color:#06766e;font-weight:700}
 .wf-paper h2,.wf-paper h3{font-size:23px;line-height:1.35;margin:8px 0 12px;height:auto;display:block;border:0}
@@ -3048,10 +3220,10 @@ function wholeReport(s,t,dial){
  return `<nav class="wf-paper"><div class="wf-over">WELLMIX / ${s.experimentDate?esc(s.experimentDate):''}</div><h2>${esc(s.projectName||t('实验清单','Experiment run sheet'))} · ${boards.length}${t(' 块板',' plates')}</h2><p>${t('按板分节。跨板使用的来源步骤只列一次，请按来源关系和时间点执行。','Grouped by plate. Shared source steps appear once. Follow the recorded source links and timing.')}</p><div class="wf-route">${links.join('')}</div></nav>`+boards.map((p,i)=>`<section id="plate-${p.plateType}" style="${i?'break-before:page;':''}margin-top:32px">${reportBody(p,t,dial,true)}</section>`).join('')
 }
 function documentHTML(s,t,dial,whole=false){
- return `<!doctype html><html lang="${t('zh-Hans','en')}"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>WellMix · ${esc(s.projectName)} ${esc(s.experimentDate)}</title><style>body{max-width:850px;margin:auto;padding:3.5%}${reportCSS}</style><body>${whole?wholeReport(s,t,dial):reportBody(s,t,dial)}</body></html>`
+ return `<!doctype html><html lang="${t('zh-Hans','en')}"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>WellMix · ${esc(s.projectName)} ${esc(s.experimentDate)}</title><style>body{max-width:850px;margin:auto;padding:3.5%}${reportCSS}${prepCSS}</style><body>${whole?wholeReport(s,t,dial):reportBody(s,t,dial)}</body></html>`
 }
 
-return {volumeSummary, description, stepRows, flowCSV, resultsBlock, routes, reportBody, reportCSS, documentHTML};
+return {volumeSummary, description, stepRows, flowCSV, resultsBlock, routes, reportBody, prepCSS, reportCSS, documentHTML};
 })();
 
 // builder.mjs
@@ -3063,7 +3235,6 @@ const {usedWells,densityWells,ungroupedWells,plateKeys,densityMap,densityGroups,
 const {trial} = wm_experiment;
 const {families,timeIn} = wm_math;
 const {icon,esc,fmt,labels,liveDyes,dyeLabel,unitPicker} = wm_ui;
-const {modePicker} = wm_pipette;
 const {asText} = wm_sheet;
 const {panels,channelChoices,phNote,channelWarning} = wm_immuno;
 
@@ -3174,7 +3345,7 @@ function properties(s,x,i,t,prefs,entries){
    if(m==='drug')a+=select('mode',t('加药方式','Treatment mode'),[['replace',t('全量换液','Full replacement')],['add',t('加入原有无药培养基','Add to drug-free medium')]],true)+(d.mode==='add'?previous()+(d.follow==='no'?f('left',t('实测每孔已有体积','Measured / well')):''):'')
    a+=text('name',m==='drug'?t('药物名称','Drug name'):L('name'))+text('solvent',L('solvent'))+f('c',L('c'),units)+f('t',m==='drug'?t('孔内目标浓度','Target in well'):L('t'),units)+f('vol')
  }
- if(!['legacy','note'].includes(m))a+=h(t('批量与移液','Batch and pipetting'))+f('extra',m==='tx'?t('预留孔当量（可小数）','Extra wells (fractional)'):L('extra'),t('孔','wells'))+f('min')+modePicker(d,t,'step')+help(`<button data-action="dial" class="textBtn">${icon('dilute',16)} ${t('移液枪设置','Pipette settings')}</button>`)
+ if(!['legacy','note'].includes(m))a+=h(t('批量与移液','Batch and pipetting'))+f('extra',m==='tx'?t('预留孔当量（可小数）','Extra wells (fractional)'):L('extra'),t('孔','wells'))+f('min')+help(`<button data-action="dial" class="textBtn">${icon('dilute',16)} ${t('移液枪设置','Pipette settings')}</button>`)
  return a
 }
 
@@ -3233,7 +3404,7 @@ function mountWorkflow({slot,s,library,stage,t,get,track,store,change,render,go,
  if(stage===2){
    slot.innerHTML=style+`<div class="card wf-report"><div class="wf-exports">${langMenu()}${plateKeys(s).length>1?'<button type="button" class="pbtn wm-accent" data-pp="allExports">'+t('导出全部板','Export all plates')+'</button>':''}${btn('download','HTML','html','pbtn p-out')}${btn('download','CSV','report')}${btn('download',t('打印 / PDF','Print / PDF'),'printflow')}${btn('copy',t('复制','Copy'))}${btn('download',t('可编辑 JSON','Design JSON'),'json')}</div>
  <p class="wf-muted wf-how">${t('可独立选择清单语言。自填的组名与备注保留原文。HTML 可离线打开。HTML 和 CSV 默认为当前板，JSON 包含所有孔板。','Choose a report language independently. User text stays unchanged. HTML works offline. HTML and CSV default to this plate. JSON includes every plate.')}</p>
- ${reportBody(s,reportT,dial,false,true)}<div class="wf-end">${btn('edit',t('← 继续编辑','← Edit steps'))}</div></div>`
+ ${reportBody(s,reportT,dial)}<div class="wf-end">${btn('edit',t('← 继续编辑','← Edit steps'))}</div></div>`
  }else{
    slot.innerHTML=style+`<div class="wf-layout"><aside class="wf-side"><div class="card wf-tools">
    <div class="wf-head"><h2>${icon('plus',19)}${t('添加步骤','Add steps')}</h2><button type="button" class="textBtn" data-action="presets">${t('个人预设','Presets')}</button></div><div class="wf-library">${paletteButtons}</div></div>
@@ -3287,16 +3458,6 @@ function mountWorkflow({slot,s,library,stage,t,get,track,store,change,render,go,
  slot.addEventListener('change',e=>{
    const el=e.target,k=el.dataset.f,v=el.value
    if(el.id==='wfLanguage'){s.reportLang=v;store();render();return}
-   if(el.hasAttribute('data-pipette-step')){
-     const i=Number(el.dataset.pipetteStep)
-     if(list[i]&&['simple','precise'].includes(v)){
-       const y=el.getBoundingClientRect().top
-       change(()=>{list[i].d.pipetting=v})
-       const next=document.querySelector(`[data-pipette-step="${i}"]`)
-       if(next){next.focus({preventScroll:true});window.scrollBy(0,next.getBoundingClientRect().top-y)}
-     }
-     return
-   }
    if(!k||el.tagName!=='SELECT')return
    change(()=>{
      if(k.startsWith('lib-')){bindRecipe(x.d,k.slice(4),library.read().find(q=>q.id===v));return}
@@ -3908,7 +4069,6 @@ return {makePlanner};
 
 // app.mjs
 const wm_app = (() => {
-const {modePicker} = wm_pipette;
 const {makePlanner} = wm_plan;
 const {ranges} = wm_layout;
 const {calculate,blank,number,timeIn,families,secondaries} = wm_math;
@@ -3916,6 +4076,10 @@ const {icon,esc,fmt,vol,modes,names,labels,errors,liveDyes,dyeLabel,unitPicker} 
 const {ifFields,ifResult,inventory,targetName,volumeKeys,phChannels} = wm_immuno;
 const {plateArt} = wm_art;
 const {buildResult,asCSV,asText} = wm_sheet;
+const {prepCSS} = wm_record;
+const mixStyle=document.createElement('style')
+mixStyle.textContent=prepCSS
+document.head.append(mixStyle)
 const $=id=>document.getElementById(id)
 const get=(k,def)=>{try{return JSON.parse(localStorage.getItem('ultimate-wm1-'+k))??def}catch{return def}}
 const set=(k,v)=>{try{localStorage.setItem('ultimate-wm1-'+k,JSON.stringify(v));return true}catch{return false}}
@@ -3960,8 +4124,8 @@ function specifics(){
 }
 function form(){
   const basis=mode==='blue'?choice('basis',[['add',t('按已有培养基体积添加','Add to existing medium')],['final',t('按最终体积配制','Mix to final volume')]],'stack')+divider:''
-  $('inputs').innerHTML=`<div class="panelHead"><h2>${icon('parameters',22)}${t('实验参数','Parameters')}</h2><div class="p-row">${btn('dial','textBtn',icon('dilute',16)+(get('dial',false)?'Tacta':t('移液枪','Pipettes')))}${btn('reset','link',icon('reset',17)+t('重置','Reset'))}</div></div>
-  <div class="formgrid">${mode==='if'?ifFields(d,t,field,choice,divider):basis+base()+divider+specifics()}${modePicker(d,t)}</div>`
+  $('inputs').innerHTML=`<div class="panelHead"><h2>${icon('parameters',22)}${t('实验参数','Parameters')}</h2><div class="p-row">${btn('dial','textBtn',icon('dilute',16)+(t('移液枪','Pipettes')))}${btn('reset','link',icon('reset',17)+t('重置','Reset'))}</div></div>
+  <div class="formgrid">${mode==='if'?ifFields(d,t,field,choice,divider):basis+base()+divider+specifics()}</div>`
 }
 function nav(){
   document.body.dataset.mode=mode
@@ -3993,7 +4157,9 @@ function update(){
   document.querySelector('[data-action="save"]').disabled=!!r.error
   let open=$('formula')?.open
   result=mode==='if'?ifResult(d,r,lang,fieldName,get('dial',false)):buildResult(mode,d,r,lang,title(mode),fieldName,get('dial',false))
+  const opened=Array.from($('output').querySelectorAll('.wm-theory'),a=>a.open)
   $('output').innerHTML=result.html
+  $('output').querySelectorAll('.wm-theory').forEach((a,i)=>{a.open=!!opened[i]})
   if(open && $('formula'))$('formula').open=true
   $('mobile').innerHTML=btn('jump','primary',icon('results',18)+t('查看配液表','View recipe'))+btn('up','secondary',icon('parameters',18)+t('修改参数','Edit inputs'))+btn('copy','primary',icon('copy',18)+t('复制配液表','Copy table'),r.error?'disabled':'')
   $('mobile').classList.toggle('incomplete',!!r.error)
@@ -4061,7 +4227,7 @@ function guide(){
     [t('IF 免疫荧光','IF staining'),t('可以直接填写一抗、二抗、DAPI 各自的终体积，或按孔数计算。DAPI 始终单独配制。仅二抗对照孔增加二抗和单独 DAPI 的用量。双标可互换通道，二抗识别物种自动匹配一抗宿主。','Enter separate final volumes for primary, secondary and DAPI, or calculate by wells. DAPI is always separate. Additional controls count towards secondary and DAPI volumes. Secondary specificity follows the primary host. Swap channels for dual labeling.')],
     ['Phalloidin',t('荧光 Phalloidin 直接结合 F-actin，无需二抗。IF 专区内可选择 LunaGel 或 2D。比例相对于实际取用的起始液。两种条件的稀释倍数可独立修改，勾选 DAPI 会另生成一张配液表。','Fluorescent Phalloidin binds F-actin directly without a secondary antibody. Select LunaGel or 2D. Each ratio is relative to the solution you pipette. Adjust each preset independently. Enable DAPI for a separate mix.')],
     ['alamarBlue',t('按已有培养基添加时，加入试剂会增加每孔终体积。按终体积配制时，试剂体积包含在目标体积中。','Adding reagent to existing medium increases final volume. In final-volume mode the target already includes the reagent.')],
-    [t('移液模式','Pipetting mode'),t('每步默认简便移液，优先减少取液次数。精确配液可拆分取液，优先减小总体积偏差，再减小各组分偏差。同一步的批次共用模式，其他步骤独立选择。读数按 Sartorius Tacta 单道移液枪计算，使用前核对量程和步进。','Each step defaults to Simple pipetting for fewer transfers. Precision mixing can split transfers to reduce total volume error, then component deviations. All batches in a step share one mode. Verify that your pipettes match the Sartorius Tacta single-channel ranges and increments.')],
+    [t('配液表与偏差','Pipetting and deviations'),t('理论量与枪型、读数并排显示。Δ 是读数合计减去未舍入的理论量。主表优先减小配液偏差，再减少移液次数。当取液次数可以减少时，展开「简便移液」比较方案。两套方案选一套使用。','The table pairs each target with its pipette settings. Δ is the dial total minus the unrounded target. The main table prioritizes smaller deviations, then fewer transfers. Open Fewer draws when available to compare. Use one complete plan per mix.')],
     [t('移液限制与中间稀释','Pipette limits and intermediate dilutions'),t('按整批体积检查配制步骤，按单孔体积检查实际分装。每孔折算量不需逐项移取。中间液按相同稀释液计算，使用前核对溶剂相容性和实际移液精度。按未舍入值计算，显示值取近似。','Limits apply to batch transfers and actual per-well dispensing. Per-well equivalents are for reference. Intermediates use the same diluent. Verify compatibility and pipette accuracy. Display rounding is applied after calculation.')],
     [t('染色组合','Staining panels'),t('在 IF 里选择抗体染色、Phalloidin 或联合染色。联合模式将 Phalloidin 用于一抗实验孔，DAPI 单独计算一次。不同孔位请分别加步骤。','In IF, choose Antibodies, Phalloidin or Both. Combined mode counts Phalloidin on primary wells, with one separate DAPI mix. Use separate steps for different subsets.')],
     [t('可编辑备份','Editable backups'),t('实验设计 JSON 可重新载入，支持早期无版本号设计。试剂库和个人预设需另行备份。HTML、CSV、PDF 用于阅读和分享。','Reopen design JSON files, including older unversioned layouts. Back up the library and presets separately. HTML, CSV and PDF are for reading and sharing.')],
@@ -4124,10 +4290,6 @@ $('inputs').addEventListener('input',e=>{
   persist();update()
 })
 $('inputs').addEventListener('change',e=>{
-  if(e.target.hasAttribute('data-pipette-quick')){
-    d.pipetting=e.target.value
-    persist();update();return
-  }
   if(mode==='if'&&e.target.id==='phChannel'){
     d.phChannel=e.target.value
     persist();form();update();$('phChannel').focus({preventScroll:true});return
@@ -4196,14 +4358,13 @@ document.addEventListener('click',e=>{
     case 'dial':
       dialog(t('移液枪读数','Pipette settings'),`<div class="p-stack">
         <p>${t('请核对枪身型号。读数仅适用于量程和步进相符的移液枪。步进表示可设置的最小间隔，实际准确度还取决于仪器性能和校准。','Check the model, ranges and increments before using these settings. A setting increment does not establish delivery accuracy.')}</p>
-        <p>${t('简便移液优先减少移液次数。精确配液可拆分取液，优先减小总体积偏差，再减小组分偏差。Δ 为读数合计减去理论值。拆分次数增加也可能增加实际操作误差。','Simple pipetting favors fewer transfers. Precision mixing can split transfers to reduce total volume error, then component deviations. Δ is the sum of the settings minus the target. More transfers may add handling error.')}</p>
+        <p>${t('主表优先减小整批及各组分的体积偏差。Δ 为刻度合计减去理论量，显示到小数点后四位，计算保留原始精度。可减少取液次数时，展开「简便移液」比较偏差。同一配方只使用一套操作。取液次数增加也可能增加操作误差。','The main table prioritizes smaller batch and component deviations. Δ is the dial total minus the unrounded target. Display uses up to four decimal places. Open Fewer draws when available to compare. Use one plan per mix. More transfers can add handling error.')}</p>
         <strong>Sartorius Tacta · ${t('单道手动','Manual single-channel')}</strong>
         <div class="p-miniList">${[['P10','0.5–10','0.01'],['P100','10–100','0.1'],['P200','20–200','0.2'],['P1000','100–1,000','1']].map(([k,v,i])=>`<div><span>${k} · ${v} µL</span><b>${t('步进','Step')} ${i} µL</b></div>`).join('')}</div>
         <p>${t('公式按未舍入数值计算。中间稀释仍按页面输入的移液下限触发，使用这组枪时请设为至少 0.5 µL。','Calculations retain full precision. The minimum drives intermediate dilutions. Use at least 0.5 µL for this set.')}</p>
         <a href="https://www.sartorius.com/download/15526/man-tacta-llh6000-e-data.pdf#page=17" rel="noopener noreferrer" target="_blank">Sartorius · Tacta ↗</a>
-        <button class="primary" id="dialOK">${get('dial',false)?t('隐藏逐项偏差','Hide individual differences'):t('显示逐项偏差','Show individual differences')}</button>
+        <button class="primary" data-action="close">${t('关闭','Close')}</button>
       </div>`)
-      $('dialOK').onclick=()=>{set('dial',!get('dial',false));modal.close();show()}
       break
     case 'presets':prefDialog();break
     case 'prefimport':$('prefFile').click();break
