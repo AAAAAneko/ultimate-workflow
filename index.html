@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#047f79">
-  <meta name="description" content="WellMix · 孔板实验流程、细胞接种、ECM 包埋、siRNA 转染、药物处理、双染、IF 免疫荧光、Phalloidin、alamarBlue 工作液及通用稀释计算。">
+  <meta name="description" content="WellMix · 孔板实验流程、细胞接种、ECM 包埋、siRNA 转染、药物处理、活细胞染色（Calcein AM + DRAQ5）、IF 免疫荧光、Phalloidin、alamarBlue 工作液及通用稀释计算。">
   <title>WellMix · 细胞实验工作站</title>
   <link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0NCA0NCI+CiAgPGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJhIiB4Mj0iMSIgeTI9IjEiPjxzdG9wIHN0b3AtY29sb3I9IiMxNGM5YWMiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMwMDhhODgiLz48L2xpbmVhckdyYWRpZW50PjwvZGVmcz4KICA8cmVjdCB3aWR0aD0iNDQiIGhlaWdodD0iNDQiIHJ4PSIxMyIgZmlsbD0idXJsKCNhKSIvPgogIDxwYXRoIGQ9Ik0xMyAxMWMtMS4yIDAtMiAuOS0yIDJ2MTBhMTEgMTEgMCAwIDAgMjIgMHYtNC44YzAtMS0uOC0xLjctMS43LTEuN2gtLjhjLTEgMC0xLjguNy0xLjggMS43VjIzYTYuNyA2LjcgMCAwIDEtMTMuNCAwVjEzYzAtMS4yLS45LTItMi4zLTJaIiBmaWxsPSIjZmZmIi8+CiAgPGNpcmNsZSBjeD0iMjIiIGN5PSIyMi44IiByPSIzLjciIGZpbGw9IiNmZmYiLz48Y2lyY2xlIGN4PSIyMyIgY3k9IjEyLjkiIHI9IjIuOCIgZmlsbD0iI2E4ZjllYiIvPjxjaXJjbGUgY3g9IjMxLjIiIGN5PSI5LjUiIHI9IjIiIGZpbGw9IiNmZmYiLz4KPC9zdmc+Cg==">
   <style>
@@ -88,13 +88,19 @@ output{padding-inline:13px;overflow:auto}
 .bad .box{border-color:#d76042}
 .hint{display:flex;gap:7px;align-items:flex-start;font-size:.848rem;color:var(--muted);line-height:1.55;margin-top:-3px}
 .hint svg{margin-top:2px}
+.dyeGroup{min-width:0}
+.formgrid>.dyeGroup{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:inherit}
+.formgrid>.dyeGroup+.dyeGroup{border-top:1px solid var(--line);padding-top:16px}
 .dyeHeader{margin:-3px 0 -9px;min-height:26px;flex-wrap:wrap;gap:4px}
 .dyeHeader b{font-weight:620}
 .textBtn{min-height:32px;font-size:.86rem}
-.unitSelect{position:relative;display:flex;align-items:center}
-.unitSelect:before{content:"";height:22px;width:1px;background:#dce5e9}
+.unitSelect{position:relative;display:flex;align-self:stretch;flex:none;border-left:1px solid #d2e3e4;background:#eef7f6;color:#175e5c}
+.unitSelect:is(:hover,:focus-within){background:#dff3ef;color:#005e59}
+.unitSelect:focus-within{box-shadow:inset 0 0 0 2px var(--focus)}
+.unitSelect select{appearance:none;-webkit-appearance:none;align-self:stretch;height:auto;min-width:72px;margin:0;padding:0 30px 0 10px;color:inherit;font-size:.92rem;font-weight:550;text-align:center;text-align-last:center;line-height:normal}
+.unitSelect select option{color:var(--ink);background:#fff}
 select{appearance:none;background:transparent;border:0;outline:0!important;border-radius:0;text-align:left;color:var(--body);font-size:.9375rem;cursor:pointer;height:100%;padding:0 27px 0 10px}
-.unitSelect svg{position:absolute;right:8px;pointer-events:none;color:#536e80}
+.unitSelect svg{position:absolute;top:50%;right:7px;transform:translateY(-50%);pointer-events:none;stroke-width:2.5;color:var(--teal)}
 .metrics{border-radius:12px;background:linear-gradient(97deg,#e6f8f4,#ebf9f8);display:grid;grid-template-columns:.83fr 1.04fr 1.13fr;align-items:stretch;margin-bottom:20px;padding:18px 0}
 .metrics>div{display:flex;justify-content:center;flex-direction:column;position:relative;padding:0 12px 0 24px;overflow-wrap:anywhere}
 .metrics>div+div:before{content:"";position:absolute;left:0;top:9%;bottom:9%;width:1px;background:#c8e7e0}
@@ -256,7 +262,8 @@ textarea{width:100%;height:44vh}
  .counter input{padding:0}
  .choice{min-height:44px}
  select{font-size:1rem;padding-left:7px;padding-right:19px}
- .unitSelect svg{right:4px;width:13px}
+ .unitSelect svg{right:4px;width:16px}
+ .unitSelect select{min-width:62px;padding-inline:7px 24px;font-size:.9rem}
  .box input{padding-inline:9px;font-size:1rem}
  .metrics{padding:14px 0;grid-template-columns:.88fr 1fr 1.18fr;margin-bottom:16px}
  .metrics>div{padding-inline:10px 4px}
@@ -278,7 +285,7 @@ textarea{width:100%;height:44vh}
  .tab strong{font-size:.813rem}
  .box input{padding-inline:7px}
  .unit{font-size:.77rem;padding-right:6px}
- .unitSelect select{padding-inline:4px 17px;font-size:.915rem}
+ .formgrid #field-c,.formgrid #field-t{grid-column:1/-1}
  .metrics b{font-size:1.14rem}.metrics>div{padding-left:7px}
  .metrics span{font-size:.777rem}
  .hint{font-size:.808rem}
@@ -305,7 +312,7 @@ textarea{width:100%;height:44vh}
 @media(max-width:360px){
  table th:first-child{width:36%}
  table thead th:last-child{width:36%}
- .unitSelect select{width:60px}
+ .formgrid>.dyeGroup{grid-template-columns:minmax(0,1fr)}
  .step{width:35px}
 }
 tbody .example{display:inline-block;vertical-align:1px;margin-left:5px}
@@ -452,7 +459,15 @@ body[data-mode=if] .mixGroup table th:last-child{width:31%}
 }
 
 /* Plate Planner */
-#tabs{grid-template-columns:repeat(6,minmax(0,1fr))}
+#tabs{grid-template-columns:.98fr 1fr 1.22fr 1fr 1fr .92fr}
+#tab-stain .miniTab span{white-space:nowrap}
+#tab-stain strong{text-wrap:balance;word-break:keep-all}
+@media(min-width:661px) and (max-width:1090px){
+ #tab-stain strong{font-size:.9rem}
+}
+@media(max-width:800px){
+ #tab-stain .navicon{flex:none}
+}
 .tab{gap:8px;min-height:74px}.tab small{font-size:.77rem}.tab strong{font-size:1rem}.tab .navicon{width:37px;height:38px}
 body[data-mode=plan] main{display:block;padding-top:16px}
 body[data-mode=plan] .banner{height:116px}
@@ -590,7 +605,7 @@ body[data-mode=plan] #art{right:2%}
  .p-credits{padding-bottom:104px}body[data-mode=plan] .p-credits{padding-bottom:34px}
 }
 @media(max-width:660px){
- #tabs{grid-template-columns:1fr 1fr .94fr .74fr 1.43fr .94fr}
+ #tabs{grid-template-columns:1fr .99fr 1.21fr .56fr 1.43fr .94fr}
  .fullTab{display:none}.miniTab{display:inline}
  .tab strong{font-size:clamp(.68rem,3.06vw,.88rem)}
  .tab .navicon svg{width:22px}
@@ -655,8 +670,8 @@ body[data-mode=plan] .tabs{display:none}
 .wf-box:focus-within,.wf-field>select:focus,.wf-field textarea:focus{outline:0;border-color:#078f80;box-shadow:0 0 0 3px #10927c16}
 .wf-box input,.wf-field>select,.wf-field textarea,.wf-lang select{padding:9px 11px}
 .wf-box input{width:0;flex:1;min-width:0;background:none;border:none;outline:0;line-height:1.4}
-.wf-box select,.wf-box span{color:#4a6274;padding:0 9px;border:0;font-size:.84rem;background:#f3f7f8;align-self:stretch;display:flex;align-items:center}
-.wf-box select{max-width:48%}
+.wf-box>span{color:#4a6274;padding:0 9px;border:0;font-size:.84rem;background:#f3f7f8;align-self:stretch;display:flex;align-items:center}
+.wf-units>label{font:inherit;color:inherit;line-height:inherit;margin:0}
 .wf-field textarea{resize:vertical;min-height:72px;overflow:auto}
 .wf-grid h4,#wfpreview h4,.wf-routes h4{margin:6px 0 0;font-size:1rem;color:#18384b;font-weight:630}
 .wf-grid h4{border-top:1px solid #e1e9ed;padding-top:14px}
@@ -716,8 +731,8 @@ body[data-mode=plan] .tabs{display:none}
  .wf-top{flex-wrap:wrap}.wf-quick svg{display:none}.wf-quick{min-height:33px}.p-utility{flex-wrap:wrap}
  .wf-exports .wf-lang{width:100%}.wf-start{padding:4px}.wf-hints{grid-template-columns:1fr;gap:7px}
  .wf-hints .pbtn{min-height:47px}.wf-field{font-size:.84rem}.wf-box input,.wf-field>select{padding:8px}
- .wf-box select,.wf-box span{padding:0 5px;font-size:.78rem}.wf-grid{gap:12px 9px}
- .wf-field:has(>.wf-box>select){grid-column:1/-1}.wf-item>div button{width:35px;height:43px}
+ .wf-box>span{padding:0 5px;font-size:.78rem}.wf-grid{gap:12px 9px}
+ .wf-units{grid-column:1/-1}.wf-item>div button{width:35px;height:43px}
  .wf-mini{gap:2px}.wf-mini button{font-size:10px}
  .wf-result th,.wf-result td{padding:7px 4px!important;font-size:.79rem}.wf-selector button{font-size:.83rem}
  .wf-ref .pbtn{padding:5px 9px}.wf-kicker{letter-spacing:0}
@@ -1117,10 +1132,19 @@ const icon=(key,size=20)=>`<svg width="${size}" height="${size}" viewBox="0 0 24
 const esc=(str='')=>String(str).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;')
 const fmt=x=>Number.isFinite(x)?(Math.abs(x)>0 && Math.abs(x)<0.0001||Math.abs(x)>=1e11?Number(x.toPrecision(7)).toExponential():Number(x.toPrecision(9)).toLocaleString('en-US',{maximumFractionDigits:Math.max(4,6-Math.floor(Math.log10(Math.abs(x)||1))) })):'—'
 const vol=x=>fmt(x)+' µL'
+const liveDyes=[['cal','Calcein AM','green'],['dra','DRAQ5','violet']]
+const dyeLabel=(key,label)=>{
+  const dye=liveDyes.find(([k])=>key===k||key===k+'T')
+  return dye?dye[1]+' '+label:label
+}
+const unitPicker=(key,options,value,label,workflow=false)=>{
+  const id=esc(key+'U')
+  return `<div class="unitSelect"><select ${workflow?`data-f="${id}"`:`data-unit="${id}" id="${id}"`} aria-label="${esc(label)}">${options.map(u=>`<option value="${esc(u)}"${u===value?' selected':''}>${esc(u)}</option>`).join('')}</select>${icon('chevron',18)}</div>`
+}
 const modes=['plan','seed','stain','if','blue','dilute']
 const names={plan:['孔板规划','Plate planner'],
   if:['IF','Antibodies & stains'],
-  seed:['细胞接种','Cell seeding'], stain:['双染配液','Calcein AM + DRAQ5'],blue:['alamarBlue','Working solution'],dilute:['通用稀释','Reagent dilution']
+  seed:['细胞接种','Cell seeding'], stain:['活细胞染色','Calcein AM + DRAQ5'],blue:['alamarBlue','Working solution'],dilute:['通用稀释','Reagent dilution']
 }
 const labels={
   panel:['染色项目','Staining panel'],phChannel:['Phalloidin 成像通道','Phalloidin channel'],culture:['培养条件','Culture format'],phDapi:['DAPI 单独配制','Separate DAPI mix'],
@@ -1133,7 +1157,7 @@ const labels={
   kiSec:['Ki67 对应二抗','Secondary for Ki67'],paxSec:['PAX7 对应二抗','Secondary for PAX7'],
   wells:['实验孔数','Wells'],extra:['额外预留孔数','Extra wells'],vol:['每孔终体积','Final volume / well'],min:['最小移液量','Pipette minimum'],
   stock:['细胞原液浓度','Cell stock'],density:['目标接种密度','Target density'],dose:['每孔细胞悬液','Suspension / well'],kind:['接种方式','Seeding method'],
-  cal:['起始浓度','Starting conc.'],calT:['孔内终浓度','Final conc.'],dra:['起始浓度','Starting conc.'],draT:['孔内终浓度','Final conc.'],left:['每孔保留液体积','Retained per well'],
+  cal:['起始浓度','Stock concentration'],calT:['孔内终浓度','Final concentration'],dra:['起始浓度','Stock concentration'],draT:['孔内终浓度','Final concentration'],left:['每孔保留液体积','Retained per well'],
   incubation:['孵育时长（可选）','Incubation time (optional)'],basis:['百分比计算基准','Percentage basis'],pct:['alamarBlue 比例','alamarBlue ratio'],
   c:['母液浓度','Stock conc.'], t:['目标浓度','Target conc.'], name:['试剂名称','Reagent name'],solvent:['稀释液名称','Diluent name']
 }
@@ -1156,7 +1180,7 @@ const errors={
   range:['数值超出计算范围，请调整单位或输入。','Value out of range. Check units and inputs.']
 }
 
-return {icon, esc, fmt, vol, modes, names, labels, errors};
+return {icon, esc, fmt, vol, liveDyes, dyeLabel, unitPicker, modes, names, labels, errors};
 })();
 
 // pipette.mjs
@@ -1471,7 +1495,7 @@ return {secName, targetName, volumeKeys, panels, phChannels, channelChoices, phN
 // sheet.mjs
 const wm_sheet = (() => {
 const {dialTable,dials} = wm_pipette;
-const {icon,esc,fmt,vol,errors} = wm_ui;
+const {icon,esc,fmt,vol,errors,dyeLabel} = wm_ui;
 const {number} = wm_math;
 const cell=v=>/^[\s]*[=+@\-]/.test(String(v))?"'"+v:String(v)
 const asCSV=rows=>rows.map(row=>row.map(v=>'"'+cell(v).replaceAll('"','""')+'"').join(',')).join('\r\n')
@@ -1482,10 +1506,10 @@ const metrics=items=>`<div class="metrics">${items.map(([k,v,u])=>`<div><span>${
 function buildResult(mode,d,r,lang,title,label,dial=false){
   const t=(a,b)=>lang?b:a
   const isSeed=mode==='seed',stain=mode==='stain',blue=mode==='blue',dilute=mode==='dilute'
-  const keyLabel=k=>(k?.startsWith('cal')?'Calcein AM ':k?.startsWith('dra')?'DRAQ5 ':'')+label(k)
+  const keyLabel=k=>dyeLabel(k,label(k))
   const n=number(d.wells)+number(d.extra),v=number(d.vol)
   const wells=t('配制孔数','Batch size')
-  const totalLabel=isSeed?t('悬液总量','Suspension'):stain?t('染色液总量','Stain mix'):t('工作液总量','Total mix')
+  const totalLabel=isSeed?t('悬液总量','Suspension'):stain?t('工作液总量','Total solution'):t('工作液总量','Total mix')
   const wellsUnit=t('孔','wells')
   const device=t('最小移液量','Pipette minimum')
   const modeFormula=isSeed?[
@@ -1522,9 +1546,9 @@ function buildResult(mode,d,r,lang,title,label,dial=false){
     stats.push([t('每孔加入','Add per well'),fmt(r.unit),'µL'],[totalLabel,fmt(r.total),'µL'])
     rows.push([label('left'),vol(r.retained),t('每孔加入','Add per well'),vol(r.unit)])
     for(const [i,k] of ['cal','dra'].entries()){
-      rows.push([names[i],t('起始','Start')+' '+d[k]+' '+d[k+'U'],t('终浓度','Final')+' '+d[k+'T']+' '+d[k+'TU'],t('工作液','Working')+' '+fmt(r.working[i])+' '+d[k+'TU']])
+      rows.push([names[i],t('起始浓度','Stock')+' '+d[k]+' '+d[k+'U'],t('孔内终浓度','Final in well')+' '+d[k+'T']+' '+d[k+'TU'],t('工作液','Working')+' '+fmt(r.working[i])+' '+d[k+'TU']])
     }
-    instructions.push(r.retained?t(`每孔保留 ${vol(r.retained)} 无染料液体，加入 ${vol(r.unit)} 双染工作液，终体积 ${vol(r.vol)}。`,`Retain ${vol(r.retained)} dye-free liquid and add ${vol(r.unit)} stain mix per well for ${vol(r.vol)} final.`):t(`每孔加入 ${vol(r.unit)} 双染工作液，按全量换液计算。`,`Dispense ${vol(r.unit)} stain mix per well for a full replacement.`))
+    instructions.push(r.retained?t(`每孔保留 ${vol(r.retained)} 无染料液体，加入 ${vol(r.unit)} 活细胞染色工作液，终体积 ${vol(r.vol)}。`,`Retain ${vol(r.retained)} dye-free liquid and add ${vol(r.unit)} of live cell staining solution per well for ${vol(r.vol)} final.`):t(`每孔加入 ${vol(r.unit)} 活细胞染色工作液，按全量换液计算。`,`Dispense ${vol(r.unit)} of live cell staining solution per well for a full replacement.`))
     info.push(t('工作液浓度 ','Working concentrations ')+names.map((x,i)=>x+' '+fmt(r.working[i])+' '+d[['calTU','draTU'][i]]).join(' · '))
   }else if(blue){
     stats.push([t('每孔终体积','Final / well'),fmt(r.unit),'µL'],[totalLabel,fmt(r.total),'µL'])
@@ -1572,7 +1596,7 @@ function buildResult(mode,d,r,lang,title,label,dial=false){
     lines.push([t('细胞悬液小计','Suspension subtotal'),r.total,'subtotal'])
     lines.push([t('单独补加培养基','Separate top-up'),r.top*n,'violet'])
   }
-  const finalLabel=isSeed&&r.top?t('最终合计','Final total'):t('合计','Total')
+  const finalLabel=stain?t('活细胞染色工作液','Live Cell Staining Solution'):isSeed&&r.top?t('最终合计','Final total'):t('合计','Total')
   lines.push([finalLabel,isSeed?r.full:r.total,'total'])
   const columns=[t('组分','Component'),t('每孔折算','Per well'),t('总量（含预留）','Total incl. extras')]
   rows.push([],[columns[0],columns[1]+' (µL)',columns[2]+' (µL)'])
@@ -2365,14 +2389,14 @@ const wm_work = (() => {
 const {number,blank,calculate} = wm_math;
 const {usedWells,densityWells,sizeOf,plateLabel,densityMap,densityGroups,groupWells,current,ranges,label,ids} = wm_layout;
 const {trial,seedSets,stamp} = wm_experiment;
-const {esc,fmt,vol,labels,errors} = wm_ui;
+const {esc,fmt,vol,labels,errors,dyeLabel} = wm_ui;
 const {ifResult} = wm_immuno;
 const {buildResult} = wm_sheet;
 const {dialTable} = wm_pipette;
 
 const titles={
  seed:['细胞接种','Cell seeding','seed'],ecm:['ECM 包埋','Encapsulation','grid'],tx:['siRNA 转染','siRNA transfection','dilute'],
- drug:['药物处理','Drug treatment','blue'],media:['培养基','Medium','blue'],stain:['双染','Dual stain','stain'],if:['IF 抗体','IF antibodies','if'],ph:['Phalloidin','Phalloidin','if'],
+ drug:['药物处理','Drug treatment','blue'],media:['培养基','Medium','blue'],stain:['活细胞染色','Live Cell Staining','stain'],if:['IF 抗体','IF antibodies','if'],ph:['Phalloidin','Phalloidin','if'],
  blue:['alamarBlue','alamarBlue','blue'],dilute:['试剂稀释','Dilution','dilute'],note:['自定义步骤','Custom step','book'],legacy:['旧版记录','Prior record','save']
 }
 const dhRef={6:[2000,1,10],96:[100,.05,.5]}
@@ -2566,7 +2590,7 @@ function normal(x,ref,previous,t,dial){
  }
  const field=k=>m==='blue'&&k==='vol'&&d.basis==='add'?t('每孔现有体积','Existing volume'):m==='if'&&k==='vol'?t('一抗液每孔','Primary / well'):labels[k]?.[lang]||k
  const r=calculate(m,d)
- if(r.error)fail((r.error==='empty'?t('请填写 ','Enter '):'')+field(r.field)+(r.error==='empty'?'':' · '+(errors[r.error]?.[lang]||t('请核对输入','Check inputs'))))
+ if(r.error)fail((r.error==='empty'?t('请填写 ','Enter '):'')+dyeLabel(r.field,field(r.field))+(r.error==='empty'?'':' · '+(errors[r.error]?.[lang]||t('请核对输入','Check inputs'))))
  const res=m==='if'?ifResult(d,r,lang,field,dial,true):buildResult(m,d,r,lang,stepName(x,t),field,dial)
  const details=m==='seed'?t('原液 ','Stock ')+d.stock+' cells/mL · '+d.density+' cells/well':m==='stain'?'Calcein AM '+d.cal+' '+d.calU+' → '+d.calT+' '+d.calTU+' · DRAQ5 '+d.dra+' '+d.draU+' → '+d.draT+' '+d.draTU:m==='dilute'?(d.name||t('试剂','Reagent'))+' · '+d.c+' '+d.cU+' → '+d.t+' '+d.tU:m==='blue'?d.pct+'% · '+(d.basis==='add'?t('以原液量为基准','Relative to existing volume'):t('以终体积为基准','Relative to final volume')):''
  const html=(details?'<p>'+esc(details)+'</p>':'')+res.html.split('<div class="buttons">')[0]
@@ -2864,7 +2888,7 @@ const {reportBody,resultsBlock,reportCSS,stepRows,flowCSV,routes} = wm_record;
 const {usedWells,densityWells,ungroupedWells,plateKeys,densityMap,densityGroups,sizeOf,plateTitle,axes,ids,shapes,dragRange,groupWells,current,label,ranges} = wm_layout;
 const {trial} = wm_experiment;
 const {families,timeIn} = wm_math;
-const {icon,esc,vol,fmt,labels} = wm_ui;
+const {icon,esc,vol,fmt,labels,liveDyes,dyeLabel,unitPicker} = wm_ui;
 const {asText} = wm_sheet;
 const {panels,channelChoices,phNote,channelWarning} = wm_immuno;
 
@@ -2876,8 +2900,10 @@ function properties(s,x,i,t,prefs,entries){
  const L=k=>labels[k]?.[lang]||k
  const select=(key,name,pairs,wide=false,now=d[key])=>`<label class="wf-field ${wide?'wf-wide':''}">${esc(name)}<select data-f="${key}">${pairs.map(([v,u])=>option(v,u,now)).join('')}</select></label>`
  const f=(key,name=L(key),unit='µL',wide=false)=>{
-   const input=`<input type="text" autocomplete="off" inputmode="${unit===''?'text':'decimal'}" data-f="${esc(key)}" value="${esc(d[key]??'')}" aria-label="${esc(name)}" maxlength="${unit===''?140:30}">`
-   const units=Array.isArray(unit)?`<select data-f="${key}U" aria-label="${esc(name)} ${t('单位','unit')}">${unit.map(v=>option(v,v,d[key+'U'])).join('')}</select>`:unit&&unit!=='ratio'?`<span>${unit}</span>`:''
+   const caption=dyeLabel(key,name),switchable=Array.isArray(unit)
+   const input=`<input ${switchable?`id="wf-input-${key}" `:''}type="text" autocomplete="off" inputmode="${unit===''?'text':'decimal'}" data-f="${esc(key)}" value="${esc(d[key]??'')}" aria-label="${esc(caption)}" maxlength="${unit===''?140:30}">`
+   const units=switchable?unitPicker(key,unit,d[key+'U'],caption+' '+t('单位','unit'),true):unit&&unit!=='ratio'?`<span>${unit}</span>`:''
+   if(switchable)return `<div class="wf-field wf-units ${wide?'wf-wide':''}"><label for="wf-input-${key}">${esc(name)}</label><div class="wf-box">${input}${units}</div></div>`
    return `<label class="wf-field ${wide?'wf-wide':''}">${esc(name)}<div class="wf-box">${unit==='ratio'?'<span>1 ∶</span>':''}${input}${units}</div></label>`
  }
  const text=(key,name,wide=false)=>f(key,name,'',wide)
@@ -2959,7 +2985,10 @@ function properties(s,x,i,t,prefs,entries){
    if(x.control)a+=select('@control',t('排除仅二抗对照组','Exclude secondary-only controls'),[['',t('不排除','None')],...s.conditions.filter(g=>groupWells(s,g.id).length).map(g=>[g.id,label(g)]),...(!groupWells(s,x.control).length?[[x.control,t('原组已失效','Group unavailable')]]:[])],true,x.control)
  }else if(m==='stain'){
    a+=f('vol')+f('left')
-   for(const [k,title] of [['cal','Calcein AM'],['dra','DRAQ5']])a+=h(title)+f(k,title+' · '+L(k),Object.keys(families[0]))+f(k+'T',L(k+'T'),Object.keys(families[0]))
+   const units=Object.keys(families[0])
+   for(const [k,title,color] of liveDyes){
+     a+=`<section class="wf-grid wf-wide dyeGroup" aria-labelledby="wf-dye-${k}"><h4 class="wf-wide" id="wf-dye-${k}"><span class="dot ${color}"></span>${title}</h4>${f(k,L(k),units)}${f(k+'T',L(k+'T'),units)}</section>`
+   }
  }else if(m==='blue'){
    a+=select('basis',L('basis'),[['',t('请选择','Select')],['add',t('按现有培养基补加','Add relative to medium')],['final',t('配至终体积','Premix to final volume')]])+f('pct',L('pct'),'%')
    if(d.basis==='add')a+=previous()+(d.follow==='no'?f('vol',t('每孔现有液量','Existing / well')):'')
@@ -3013,6 +3042,7 @@ function mountWorkflow({slot,s,library,stage,t,get,track,store,change,render,go,
  const custom=(k,title,max)=>`<label class="wf-field">${title}<div class="wf-box"><input type="text" data-f="@${k}" maxlength="${max}" placeholder="${k==='name'?typeName(x,t):t('可选','Optional')}" value="${esc(x[k])}"></div></label>`
  const edit=x?`<div class="wf-head"><h2>${icon(titles[x.type][2],20)}${idx+1}. ${typeName(x,t)}</h2><div>${btn('dup',icon('copy',16)+t('复制步骤','Duplicate'),'','textBtn')}${btn('del',icon('trash',17),'','textBtn p-danger',`aria-label="${t('删除步骤','Delete step')}"`)}</div></div>
  <div class="wf-grid">
+ ${x.type==='stain'?'<div class="wf-wide wf-muted">Calcein AM + DRAQ5</div>':''}
  ${panelBar}
  ${custom('name',t('步骤名称','Step name'),140)}${custom('when',t('开始时间 / 时间点','Start / time point'),100)}
  <h4 class="wf-wide">${t('应用范围','Apply to')}　·　${head}</h4>
@@ -3430,7 +3460,7 @@ function makePlanner({root,t,title,dialog,notify,get,set,send,back,importPresets
    <p class="p-muted">${t('可以先种板，之后再分组。每块板的布局与流程独立，条件定义共用。','Seed first and assign groups later if needed. Each plate has its own layout and workflow. Group definitions are shared.')}</p>
    ${cmd('stage',t('编排步骤','Build workflow')+' →','primary','data-i="1"')}</section>
    </div>
-   <div class="p-bottom"><span id="pSave"></span><span>Plate Planner · Aneko</span></div>`
+   <div class="p-bottom"><span id="pSave"></span><span>WellMix · Aneko</span></div>`
    if(protectCache)root.insertAdjacentHTML('afterbegin',`<div class="wf-alert wf-wide">${t('本机存档版本较新或无法读取。为保护原存档，自动保存已暂停。请导出 JSON 保存本次更改。','Local design unavailable or newer than this build. Autosave paused to protect the original. Export JSON to keep changes.')}</div>`)
    selectUpdate(true);paintHeader()
    $('pSave').textContent=warning?t('请导出 JSON 备份','Export JSON to back up'):t('已自动保存到此浏览器','Autosaved in this browser')
@@ -3695,7 +3725,7 @@ const wm_app = (() => {
 const {makePlanner} = wm_plan;
 const {ranges} = wm_layout;
 const {calculate,blank,number,timeIn,families,secondaries} = wm_math;
-const {icon,esc,fmt,vol,modes,names,labels,errors} = wm_ui;
+const {icon,esc,fmt,vol,modes,names,labels,errors,liveDyes,dyeLabel,unitPicker} = wm_ui;
 const {ifFields,ifResult,inventory,targetName,volumeKeys,phChannels} = wm_immuno;
 const {plateArt} = wm_art;
 const {buildResult,asCSV,asText} = wm_sheet;
@@ -3716,15 +3746,15 @@ const initialPanel=new URLSearchParams(location.search).get('panel')
 if(mode==='if'&&['phalloidin','antibody','combined'].includes(initialPanel))states.if.panel=initialPanel
 let d=states[mode]
 const t=(cn,en)=>lang?en:cn
-const title=m=>m==='plan'?t('返回流程','Workflow'):lang?({plan:'Plate planner',if:'IF',seed:'Cell seeding',stain:'Dual staining',blue:'alamarBlue',dilute:'Dilution'})[m]:names[m][0]
+const title=m=>m==='plan'?t('返回流程','Workflow'):lang?({plan:'Plate planner',if:'IF',seed:'Cell seeding',stain:'Live Cell Staining',blue:'alamarBlue',dilute:'Dilution'})[m]:names[m][0]
 const fieldName=(key)=>key==='basis'&&mode==='if'?t('计算方式','Calculate by'):key==='vol'&&mode==='if'?t('每孔一抗液','Primary / well'):key==='vol' && mode==='blue' && d.basis==='add'?t('每孔已有培养基','Medium / well'):key==='vol'&&mode==='blue'&&!d.basis?t('每孔体积','Volume / well'):labels[key]?.[lang]||''
 const btn=(action,cls,html,attr='')=>`<button type="button" data-action="${action}" class="${cls}" ${attr}>${html}</button>`
 const run=(key,delta)=>btn('step','step',icon(delta>0?'plus':'minus',18),`data-key="${key}" data-delta="${delta}" aria-label="${delta>0?t('增加','Increase '):t('减少','Decrease ')}${fieldName(key)}"`)
-const unitSelect=(key,groups)=>`<div class="unitSelect"><select aria-label="${key.startsWith('cal')?'Calcein AM ':key.startsWith('dra')?'DRAQ5 ':''}${fieldName(key)} ${t('单位','unit')}" data-unit="${key}U" id="${key}U">${groups.map(g=>Object.keys(g).map(u=>`<option ${d[key+'U']===u?'selected':''}>${u}</option>`).join('')).join('')}</select>${icon('chevron',15)}</div>`
+const unitSelect=(key,groups)=>unitPicker(key,groups.flatMap(g=>Object.keys(g)),d[key+'U'],dyeLabel(key,fieldName(key))+' '+t('单位','unit'))
 function field(key,unit='',type='num',more=''){
   const count=type==='step',free=type==='text',group=Array.isArray(unit)
   const ph=free?t('选填','Optional'):t('请输入','Enter')
-  let input=`<input id="${key}" data-key="${key}" type="text" autocomplete="off" spellcheck="false" inputmode="${free?'text':count||key==='density'?'numeric':'decimal'}" ${free?'maxlength="50"':'maxlength="30"'} value="${esc(d[key])}" placeholder="${ph}" ${key.startsWith('cal')||key.startsWith('dra')?`aria-label="${key.startsWith('cal')?'Calcein AM':'DRAQ5'} ${fieldName(key)}"`:''}>`
+  let input=`<input id="${key}" data-key="${key}" type="text" autocomplete="off" spellcheck="false" inputmode="${free?'text':count||key==='density'?'numeric':'decimal'}" ${free?'maxlength="50"':'maxlength="30"'} value="${esc(d[key])}" placeholder="${ph}" ${group?`aria-label="${esc(dyeLabel(key,fieldName(key)))}"`:''}>`
   return `<div class="field ${more}" id="field-${key}"><label for="${key}">${fieldName(key)}${key==='stock'?`<span class="example" id="example" ${d.example?'':'hidden'}>${t('示例','Example')}</span>`:''}</label>
   <div class="box${count?' counter':''}">${count?run(key,-1):''}${input}${count?run(key,1):group?unitSelect(key,unit):unit?`<span class="unit">${unit}</span>`:''}</div></div>`
 }
@@ -3735,8 +3765,9 @@ function specifics(){
   if(mode==='seed')return field('stock','cells/mL')+field('density','cells/well')+choice('kind',[['split',t('分步接种','Two steps')],['all',t('一次加满','One step')]])+
   (d.kind==='split'?field('dose','µL')+`<div class="field"><div class="label">${t('每孔补加培养基','Top-up / well')}</div><div class="box calculated"><output id="topup"></output><span class="unit">µL</span></div></div>`:'')+
   `<p class="hint span" id="stockHint">${icon('info',16)}<span>${d.example?t('原液浓度为历史示例，请换成本次计数结果。','Example stock. Enter the count for this batch.'):t('输入已校正计数稀释倍数的浓度，支持 1.2e6 格式。','Use the dilution-corrected count. Scientific notation such as 1.2e6 is accepted.')}</span></p>`
-  if(mode==='stain')return `<div class="span dyeHeader"><b><span class="dot green"></span>Calcein AM</b></div>`+field('cal',[families[0]])+field('calT',[families[0]])+
-  `<div class="span dyeHeader"><b><span class="dot violet"></span>DRAQ5</b></div>`+field('dra',[families[0]])+field('draT',[families[0]])+field('left','µL')+`<div class="field"><div class="label">${t('每孔加染色液','Add per well')}</div><div class="box calculated"><output id="addition"></output><span class="unit">µL</span></div></div><p class="hint span">${icon('info',16)}${t('全量换液时保留量填 0。部分换液时，保留液须不含这两种染料。','Use 0 for full replacement. Retained liquid must contain neither dye.')}</p>`
+  if(mode==='stain')return liveDyes.map(([k,title,color])=>
+    `<section class="span dyeGroup" aria-labelledby="dye-${k}"><div class="span dyeHeader"><b id="dye-${k}"><span class="dot ${color}"></span>${title}</b></div>${field(k,[families[0]])}${field(k+'T',[families[0]])}</section>`
+  ).join('')+field('left','µL')+`<div class="field"><div class="label">${t('每孔加染色液','Add per well')}</div><div class="box calculated"><output id="addition"></output><span class="unit">µL</span></div></div><p class="hint span">${icon('info',16)}${t('全量换液时保留量填 0。部分换液时，保留液须不含这两种染料。','Use 0 for full replacement. Retained liquid must contain neither dye.')}</p>`
   if(mode==='blue')return field('pct','%')+field('incubation',[{h:1,min:1}])+`<p class="hint span">${icon('info',16)}${t('请确认试剂比例的计算基准，再输入百分比。','Select the percentage basis and enter the fraction for this assay.')}</p>`
   return field('name','','text')+field('solvent','','text')+field('c',families)+field('t',families)+`<p class="hint span">${icon('info',16)}${t('浓度请使用可换算的单位。稀释倍数用 ×，体积百分比用 %。','Use compatible units. Select × for stock multiples or % for v/v.')}</p>`
 }
@@ -3754,7 +3785,7 @@ function nav(){
   $('classic').textContent=t('旧版 Plate Planner ↗','Classic Plate Planner ↗')
   $('eyebrow').innerHTML=mode==='if'?icon('if',21)+'IF STAINING':icon('grid',21)+'96-WELL PLATE'
   $('title').textContent=t('细胞实验工作站','Cell experiment planner')
-  $('tabs').innerHTML=modes.map(m=>btn('mode','tab',`<span class="navicon">${icon(m==='plan'?'grid':m,27)}</span><span><strong><span class="fullTab">${title(m)}</span><span class="miniTab">${lang?({plan:'Workflow',seed:'Seeding',stain:'Stains',if:'IF',blue:'alamarBlue',dilute:'Dilution'})[m]:({plan:'流程',seed:'接种',stain:'双染',if:'IF',blue:'alamarBlue',dilute:'稀释'})[m]}</span></strong><small>${lang?({plan:'Plate layout',seed:'Stock & medium',stain:'Calcein AM + DRAQ5',if:'Antibodies & stains',blue:'Working solution',dilute:'Stock to target'})[m]:names[m][1]}</small></span>`,`role="tab" id="tab-${m}" aria-selected="${mode===m}" aria-controls="workspace" data-mode="${m}" tabindex="${mode===m?'0':'-1'}"`)).join('')
+  $('tabs').innerHTML=modes.map(m=>btn('mode','tab',`<span class="navicon">${icon(m==='plan'?'grid':m,27)}</span><span><strong><span class="fullTab">${title(m)}</span><span class="miniTab">${lang?({plan:'Workflow',seed:'Seeding',stain:'<span>Live Cell</span> Staining',if:'IF',blue:'alamarBlue',dilute:'Dilution'})[m]:({plan:'流程',seed:'接种',stain:'活细胞<wbr>染色',if:'IF',blue:'alamarBlue',dilute:'稀释'})[m]}</span></strong><small>${lang?({plan:'Plate layout',seed:'Stock & medium',stain:'Calcein AM + DRAQ5',if:'Antibodies & stains',blue:'Working solution',dilute:'Stock to target'})[m]:names[m][1]}</small></span>`,`role="tab" id="tab-${m}" aria-selected="${mode===m}" aria-controls="workspace" data-mode="${m}" tabindex="${mode===m?'0':'-1'}"`)).join('')
   $('workspace').setAttribute('aria-labelledby','tab-'+mode)
   $('resultTitle').innerHTML=`<h2>${icon('results',22)}${t('配液表','Preparation table')}</h2>${btn('save','link accent',icon('save',17)+t('保存配方','Save recipe'))}`
   $('foot').innerHTML=icon('lock',15)+`<span>${stored?t('输入与配方仅保存在此浏览器。','Inputs and recipes are stored only in this browser.'):t('浏览器存储不可用，本次更改仅在当前页面有效。','Storage unavailable. Changes last only until you close this page.')}</span>`
@@ -3839,7 +3870,7 @@ function guide(){
     [t('个人预设','Personal presets'),t('在「我的配方 → 个人预设」保存快捷计算参数或导入预设。共用电脑上的同一个浏览器配置文件会共享本地数据。','Open My recipes → Personal presets to save quick tool values or import a file. People using the same browser profile can see its saved data.')],
     [t('孔数与体积','Wells and volumes'),t('配制孔数 = 实验孔数 + 额外预留孔数。预留只用于补偿损耗。顶部孔板按实验孔数示意，最多显示 96 孔，计算可跨板。体积均用 µL，1 mL = 1,000 µL。','Batch wells = experimental wells + extras for handling loss. The illustration highlights up to 96 experimental wells. The math works across plates. 1 mL = 1,000 µL.')],
     [t('细胞接种','Cell seeding'),t('用本次测得并校正计数稀释倍数的细胞浓度替换示例。分步接种先配细胞悬液，再单独补液。一次加满则用终体积配悬液。','Replace the example with the current dilution-corrected cell count. Two steps separates suspension and top-up. One step uses the whole well volume for suspension.')],
-    [t('双染与通用稀释','Staining and dilution'),t('先核对实际取用的起始液浓度，再填孔内目标浓度。双染的保留液默认为 0 µL。通用稀释按相同量纲计算，支持 1.2e6 这类数字。','Verify both starting and in-well concentrations. Retained volume defaults to zero. Use compatible units for dilution. Scientific notation such as 1.2e6 is accepted.')],
+    [t('活细胞染色与通用稀释','Live Cell Staining and dilution'),t('在 Calcein AM 和 DRAQ5 下分别填写起始浓度和孔内终浓度。点带向下箭头的单位即可切换。每孔保留液体积默认为 0 µL。通用稀释按相同量纲计算，支持 1.2e6 这类数字。','Enter the stock and final in-well concentrations for Calcein AM and DRAQ5 separately. Select any unit with a down arrow to change it. Retained volume defaults to zero. Use compatible units for dilution. Scientific notation such as 1.2e6 is accepted.')],
     [t('IF 免疫荧光','IF staining'),t('可以直接填写一抗、二抗、DAPI 各自的终体积，或按孔数计算。DAPI 始终单独配制。仅二抗对照孔增加二抗和单独 DAPI 的用量。双标可互换通道，二抗识别物种自动匹配一抗宿主。','Enter separate final volumes for primary, secondary and DAPI, or calculate by wells. DAPI is always separate. Additional controls count towards secondary and DAPI volumes. Secondary specificity follows the primary host. Swap channels for dual labeling.')],
     ['Phalloidin',t('荧光 Phalloidin 直接结合 F-actin，无需二抗。IF 专区内可选择 LunaGel 或 2D。比例相对于实际取用的起始液。两种条件的稀释倍数可独立修改，勾选 DAPI 会另生成一张配液表。','Fluorescent Phalloidin binds F-actin directly without a secondary antibody. Select LunaGel or 2D. Each ratio is relative to the solution you pipette. Adjust each preset independently. Enable DAPI for a separate mix.')],
     ['alamarBlue',t('按已有培养基添加时，加入试剂会增加每孔终体积。按终体积配制时，试剂体积包含在目标体积中。','Adding reagent to existing medium increases final volume. In final-volume mode the target already includes the reagent.')],
@@ -4014,7 +4045,7 @@ function prefDialog(){
  const ph=presetRows('if',{phGel:presets?.if?.phGel,ph2D:presets?.if?.ph2D,phChannel:presets?.if?.phChannel})
  dialog(t('个人预设','Personal presets'),`<div class="p-stack">
    <p>${presets?t('已启用本机预设。新步骤会自动填入，已有步骤可点「重填个人预设」。','New steps use your local presets. For existing steps, choose Reapply presets.'):t('在快捷计算中填写参数后，可直接保存为本机预设。换浏览器时可导入个人 JSON。','Enter values in Quick tools and save them in this browser. Import a preset JSON to use them in another browser.')}</p>
-   ${dyes?'<div class="p-miniList">'+dyes+'</div>':presets?'<p>'+t('当前预设未包含双染浓度。可在快捷计算的双染配液中填写后保存。','No dual stain concentrations saved. Enter them in Quick tools under Dual staining, then save here.')+'</p>':''}
+   ${dyes?'<div class="p-miniList">'+dyes+'</div>':presets?'<p>'+t('当前预设未包含活细胞染色浓度。可在「快捷计算 → 活细胞染色」中填写后保存。','No concentrations saved for Live Cell Staining. Enter them in Quick tools under Live Cell Staining, then save here.')+'</p>':''}
    ${ph?'<div class="p-miniList">'+ph+'</div>':''}
    <p>${t('共享此浏览器配置的用户也能看到本地保存的数据。','Others using this browser profile can see your saved data.')}</p>
    <input id="prefFile" type="file" accept="application/json,.json" hidden>
@@ -4094,9 +4125,9 @@ function importPresets(raw){
  const hasStain=Object.keys(p.stain).length>0
  dialog(t('确认导入预设','Review presets'),`<p>${t('完整导入会替换本机预设和库存位置，并更新下列计算器参数。已建实验步骤保持不变。','Full import replaces local presets and locations and fills in these fields. Existing steps stay unchanged.')}</p>
   <div class="p-miniList">${Object.keys(presetKeys).map(m=>presetRows(m,p[m])).join('')}</div>
-  ${!hasStain&&presets?.stain&&Object.keys(presets.stain).length?'<p>'+t('文件中没有双染浓度。完整导入会移除已保存的双染预设。','This file has no dye concentrations. Full import will remove your saved dual stain defaults.')+'</p>':''}
+  ${!hasStain&&presets?.stain&&Object.keys(presets.stain).length?'<p>'+t('文件中没有活细胞染色浓度。完整导入会移除已保存的活细胞染色预设。','This file has no dye concentrations. Full import will remove your saved Live Cell Staining defaults.')+'</p>':''}
   <div class="p-stack pref-actions">
-    ${presets&&hasStain?`<button id="useStainPrefs" class="secondary">${p.if.phChannel?t('仅更新双染和 Phalloidin 通道','Update dual stain + Phalloidin channel only'):t('仅更新双染预设','Update dual stain only')}</button>`:''}
+    ${presets&&hasStain?`<button id="useStainPrefs" class="secondary">${p.if.phChannel?t('仅更新活细胞染色预设和 Phalloidin 通道','Update Live Cell Staining + Phalloidin channel only'):t('仅更新活细胞染色预设','Update Live Cell Staining only')}</button>`:''}
     <button id="usePrefs" class="primary">${t('导入到此浏览器','Import into this browser')}</button>
   </div>`)
  const apply=stainOnly=>{
