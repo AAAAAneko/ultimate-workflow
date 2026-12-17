@@ -69,7 +69,8 @@ Choose **Sample and medium** for the current plate. Record the cell line and pas
 - **Transfection** calculates a forward-transfection medium replacement. The two tube subtotals include their respective stocks. Both are subtracted from the final volume to determine the remaining complete medium. Set the actual reagent dose and duration yourself. The 24 h and 48 h buttons are shortcuts. The entered time is recorded without scheduling the next step.
 - **Encapsulation** distinguishes a pellet with no residual liquid, a single-cell suspension and preformed spheroids. Sample liquid displaces part of the final gel. Extra wells increase premix and overlay, while the spheroid count and carryover reflect actual wells. For LunaGel, the calculator splits the remaining volume by the entered ratio and shows the resulting ECM strength. Direct suspension and carryover are volume estimates. Target stiffness is a label in kPa. Crosslinking settings are separate notes.
 - **Collagen I and Matrigel** use lot-specific stock concentration, target concentration and an explicit volume for other components. The remaining diluent is the final gel volume minus sample liquid, ECM and other components. Verify material compatibility and gelation separately.
-- **Pipette settings** can show optional Sartorius Tacta single-channel dial suggestions. Confirm the model on the instrument. Δ is the dial setting minus the theoretical transfer. Calculations use unrounded inputs. Suitable dilution calculators show intermediates for small transfers. Transfection and matrix mixes flag low volumes for review without inventing a new diluent or formulation.
+- **Pipetting mode** is independent for each workflow step and each quick calculator. **Simple pipetting** defaults to fewer transfers. **Precision mixing** considers split transfers to bring the combined settings closer to the target volume and then reduce component deviations. Batches within a step share the selected mode. The run sheet, HTML and CSV include the selected settings. Editable designs preserve mode choices.
+- **Pipette settings** shows the Sartorius Tacta single-channel ranges and increments and can display individual deviations. Verify your instruments before using these readings. Δ is the sum of dial settings minus the unrounded target. More transfers can add handling error. Calculations use unrounded inputs. Suitable dilution calculators show intermediates for small transfers. Transfection and matrix mixes flag low volumes for review without inventing a new diluent or formulation.
 
 ### Reference material
 
@@ -83,6 +84,10 @@ Manufacturer examples were transcribed from the Dharmacon *DharmaFECT siRNA tran
 - This GitHub Pages site and repository are public. Personal settings and designs stay in browser storage. Other users of the same browser profile and scripts on the same web origin can access that storage. Private browsing or clearing site data may remove it. Back up locally and review exports before sharing. Keep private presets, designs and source PDFs out of the repository.
 
 ## 中文使用说明
+
+工作流的每一步及每个快捷计算器都可单独选择「移液模式」。默认「简便移液」优先减少移液次数。「精确配液」允许拆分取液，优先减小整批体积偏差，再减小组分偏差。同一步的多个批次共用模式。实验清单、HTML 和 CSV 显示所选读数，可编辑 JSON 保存各步选择。
+
+读数按 Sartorius Tacta 单道移液枪的量程和步进计算。使用前核对枪型，可在「移液枪设置」里开启逐项偏差。Δ 为读数合计减去未舍入的理论值。拆分可能增加操作误差。配方和后续步骤始终按理论值计算。
 
 1. 在「孔板布局」选 6、24、48 或 96 孔，点击或拖选孔位。可单独填写「接种密度」或「填入条件」，也可先后记录两项。每块板单独保留布局与流程，共用条件定义和项目信息。
 2. 在「编排步骤」只添加本次要做的操作。「活细胞染色」按 Calcein AM 和 DRAQ5 分组，每组分别填写起始浓度和孔内终浓度。工作流和快捷计算中，点击带向下箭头的单位即可切换。可以只接种、只包埋，或为不同组分别安排转染、药物处理和检测。按组选择会跟随布局重算。点「复制步骤」后重新选组，适合设置不同的处理时长、剂量或目标刚度。电脑可以拖动排序，手机可用上下箭头。
