@@ -843,6 +843,38 @@ body[data-mode=if] .metrics.wm-four,.wf-result .metrics.wm-four{grid-template-co
 }
 
 
+.wm-plate-tools{display:grid;gap:6px;margin:10px 0 13px}
+.wm-plate-tools .pbtn{width:100%;gap:7px;min-height:39px}
+.wm-plate-tools small{color:#516a79;font-size:.82rem;line-height:1.45}
+.wm-tabs.wm-copying .wm-tab[aria-pressed=false]{border:1px dashed #348e86;background:#ebfaf7;color:#00665e}
+.wm-tabs.wm-copying .wm-tab.wm-copy-over[aria-pressed=false]{border:1px solid #007b71;background:#ccf3eb;box-shadow:0 0 0 2px #007b7155}
+@media(min-width:801px){#planner:has(.wm-plate-tools) .wm-plates{position:sticky;top:0;z-index:6;background:#f5f8f9;padding-block:7px}#planner:has(.wm-plate-tools) .wf-item{scroll-margin-top:90px}}
+.wm-cross{display:grid;gap:12px;min-width:0;color:#203e4e}
+.wm-cross select{min-width:0;max-width:100%;text-overflow:ellipsis}.wm-cross>.wf-field{margin:0}.wm-cross .buttons{position:sticky;bottom:0;background:white;padding-block:6px}
+.wm-cross-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:5px}
+.wm-cross-head strong{font-size:.95rem}
+.wm-cross-list{max-height:min(36dvh,320px);overflow:auto;border:1px solid #dae6e8;border-radius:10px;overscroll-behavior:contain}
+.wm-cross .wm-cross-item{display:flex;flex-wrap:nowrap;margin:0;gap:9px;align-items:center;padding:10px 12px;min-height:45px;cursor:pointer}
+.wm-cross-item+.wm-cross-item{border-top:1px solid #e4edef}
+.wm-cross-item input{width:18px;height:18px;accent-color:#00766d;flex-shrink:0}
+.wm-cross-item span{color:#567281;font-size:.83rem;min-width:1.2em;text-align:right}
+.wm-cross-item strong{flex:1;overflow-wrap:anywhere;font-size:.94rem;font-weight:500;line-height:1.45;min-width:0}
+.wm-cross-item:has(:checked){background:#ebf8f5;color:#045d55}
+.wm-cross-item:has(:disabled){color:#617381;cursor:default}
+#wmCrossInfo{color:#145950;font-size:.88rem;line-height:1.5}
+#wmCrossMap:empty{display:none}
+#wmCrossMap{display:grid;gap:8px}
+.wm-cross-review{margin-top:8px;padding:9px 12px;border-radius:8px;background:#fff4df;color:#78420a;line-height:1.55}
+.wm-cross-review div+div{margin-top:5px}
+.wm-cross .wm-cross-note{font-size:.87rem;line-height:1.52;margin:0}
+.wm-cross .buttons{margin:0}
+@media(max-width:540px){
+ .wm-cross{gap:9px}
+ .wm-cross-list{max-height:min(29dvh,250px)}
+ .wm-cross-item strong{font-size:.88rem}
+ .wm-cross .wm-cross-item{min-height:42px;padding:9px}
+ .wm-cross .wm-cross-note{font-size:.82rem}
+}
 </style>
 </head>
 <body>
@@ -3024,6 +3056,227 @@ function mappedSeed(s,x,ref,previous,t,dial){
 return {titles, dhRef, lunaRef, typeName, stepName, makeStep, pipeline, reference, scopeFor, relink, sources, branches, runWorkflow, moveStep};
 })();
 
+// crossplate.mjs
+const wm_crossplate = (() => {
+const {plateKeys,plateTitle,sizeOf,current,densityMap,groupWells,usedWells,label} = wm_layout;
+const {makeStep,pipeline,relink,scopeFor,sources,stepName} = wm_work;
+const {esc,icon} = wm_ui;
+
+// Preview against a detached destination flow. A cancelled preview must not
+// create a flow, migrate old records, change focus, or touch the undo stack.
+function planPlateCopy(s,to,selection,t,remap=new Map(),before=''){
+ const from=s.plateType,source=s.flow[from]?.steps||[]
+ if(from===to||!plateKeys(s).includes(to)||!Object.hasOwn(s.plates,to))throw Error(t('请选择另一块板。','Select another plate.'))
+ const chosen=new Set(selection),picked=source.filter(x=>chosen.has(x.id))
+ if(!picked.length||picked.length!==chosen.size||picked.some(x=>x.type==='legacy'))throw Error(t('请选择可编辑的步骤。','Select editable steps.'))
+ const dest={...s,plateType:to,flow:{...s.flow}}
+ if(dest.flow[to])dest.flow[to]=structuredClone(dest.flow[to])
+ const list=pipeline(dest),start=list.length
+ const at=before?list.findIndex(x=>x.id===before):start
+ if(at<0)throw Error(t('请重新选择插入位置。','Choose an insertion point again.'))
+ if(start+picked.length>250)throw Error(t(`目标板已有 ${start} 步，最多还可复制 ${250-start} 步。`,`The destination has ${start} steps. At most ${250-start} more fit.`))
+ const different=sizeOf(to)!==sizeOf(from)
+ const wells=new Set(usedWells(dest)),density=densityMap(dest)
+ const groups=new Set(groupWells(dest).map(w=>current(dest)[w].conditionId))
+ const absent=new Set(),messages=new Set(),links=new Map()
+ const occupied=new Set(Object.values(dest.flow).flatMap(f=>f.steps?.map(x=>x.id)||[]))
+ const warn=(x,cn,en)=>messages.add('#'+(source.indexOf(x)+1)+' · '+t(cn,en))
+ const copies=picked.map(original=>{
+   const x=structuredClone(original)
+   do{x.id=makeStep('note').id}while(occupied.has(x.id))
+   occupied.add(x.id)
+   links.set(original.id,x)
+   const mapGroup=id=>{
+     if(groups.has(id))return id
+     absent.add(id)
+     return groups.has(remap.get(id))?remap.get(id):null
+   }
+   if(x.scope==='groups'){
+     const mapped=x.groups.map(mapGroup)
+     if(!mapped.length||mapped.includes(null)){
+       x.groups=[]
+       warn(original,'目标板缺少对应分组，请重新选组。','Reselect groups missing from the destination.')
+     }else x.groups=[...new Set(mapped)]
+   }else x.groups=[]
+   if(x.control){
+     const control=mapGroup(x.control)
+     if(control)x.control=control
+     else warn(original,'请在目标板重新指定对照组。','Review the missing control group on the destination.')
+   }
+   if(x.scope==='fixed'){
+     if(different||!x.fixed.length||x.fixed.some(w=>!wells.has(w))){
+       x.fixed=[]
+       warn(original,'指定孔位无法完整对应，复制后需重新选孔。','Fixed wells do not match. Pick wells after copying.')
+     }else if(x.fixed.some(w=>current(s)[w]?.conditionId!==current(dest)[w]?.conditionId)){
+       warn(original,'沿用相同孔位，目标板的分组不同。','Same well positions, different groups. Check the assignments.')
+     }
+   }else x.fixed=[]
+   relink(dest,x)
+   const ref=scopeFor(dest,x)
+   if(!ref.wells.length&&x.scope!=='fixed'&&x.scope!=='groups')warn(original,'目标板暂无适用孔，请补充布局。','No matching wells yet. Complete the destination layout.')
+   if(x.type==='seed'&&x.d.kind!=='blank'&&ref.wells.some(w=>density[w]!=null)){
+     if(x.d.densityMode!=='layout'){
+       x.d.densityMode='layout'
+       warn(original,'改用目标板记录的接种密度。','Uses the densities recorded on the destination.')
+     }
+     if(ref.wells.some(w=>density[w]==null))warn(original,'请补齐目标板的接种密度。','Complete the missing seeding densities.')
+   }
+   if(x.d.recovered){
+     x.d.recovered=''
+     warn(original,'未带入实测回收量，请按目标板填写。','Enter the recovery count for the destination.')
+   }
+   // Only dependencies inside the copied set may acquire a new local link.
+   delete x.d.source
+   delete x.d.sourceStamp
+   return x
+ })
+ list.splice(at,0,...copies)
+ const dependencies=picked.filter(x=>x.d.source)
+ if(dependencies.length){
+   const oldSources=new Map(sources(s,t).map(a=>[a.x.id,a]))
+   const newSources=new Map(sources(dest,t).map(a=>[a.x.id,a]))
+   for(const original of dependencies){
+     const x=links.get(original.id),old=oldSources.get(original.d.source)
+     const local=newSources.get(links.get(original.d.source)?.id)
+     if(old&&!old.bad&&old.stamp===original.d.sourceStamp&&local&&!local.bad&&local.i<list.indexOf(x)){
+       x.d.source=local.x.id;x.d.sourceStamp=local.stamp
+     }else{
+       x.d.stock=''
+       warn(original,'原细胞来源未一同复制或已失效，请重新选择来源并核对浓度。','Source omitted or unavailable. Reselect it and check the stock concentration.')
+     }
+   }
+ }
+ dest.flow[to].focus=copies[0].id
+ return {from,to,start,at,flow:dest.flow[to],copies,different,absent,messages:[...messages]}
+}
+function applyPlateCopy(s,plan){
+ s.flow[plan.to]=plan.flow
+ s.plateType=plan.to
+ s.selectedWells=[]
+}
+
+function plateCopier({tabs,s,t,dialog,change,notify}){
+ const from=s.plateType,others=plateKeys(s).filter(id=>id!==from)
+ const steps=s.flow[from].steps
+ const available=steps.filter(x=>x.type!=='legacy')
+ const tag=id=>plateTitle(s,id)+' · '+sizeOf(id)+t(' 孔','-well')
+ const option=(v,name,yes)=>`<option value="${esc(v)}"${yes?' selected':''}>${esc(name)}</option>`
+ const finish=plan=>{
+   change(()=>applyPlateCopy(s,plan))
+   const count=plan.copies.length
+   notify(t(`已复制 ${count} 步到 ${plateTitle(s)}，可撤销。`,`Copied ${count} ${count===1?'step':'steps'} to ${plateTitle(s)}. Undo available.`))
+   document.querySelector('.wf-jump[aria-current="step"]')?.scrollIntoView({block:'nearest'})
+ }
+ function open(ids,to=others[0],drag=false){
+   if(!others.includes(to))return
+   if(!available.length||!ids.length)return notify(t('只读记录不能作为计算步骤复制。','Read-only records cannot be copied as calculations.'))
+   if(drag){
+     try{
+       const plan=planPlateCopy(s,to,ids,t)
+       if(!plan.different&&!plan.messages.length&&!plan.absent.size)return finish(plan)
+     }catch(e){return notify(e.message)}
+   }
+   const selected=new Set(ids)
+   dialog(t('复制到其他板','Copy to another plate'),`
+    <form class="wm-cross" id="wmCross">
+      <label class="wf-field">${t('目标板','Destination')}<select id="wmDest">${others.map(id=>option(id,tag(id),to===id)).join('')}</select></label>
+      <label class="wf-field" hidden id="wmInsertLabel">${t('插入位置','Insert at')}<select id="wmInsert"></select></label>
+      <div class="wm-cross-head"><strong>${esc(plateTitle(s))} · ${t('选择步骤','Select steps')}</strong><button type="button" class="textBtn" id="wmCheckAll"></button></div>
+      <div class="wm-cross-list">${steps.map((x,i)=>`<label class="wm-cross-item"><input type="checkbox" value="${esc(x.id)}" ${selected.has(x.id)?'checked':''} ${x.type==='legacy'?'disabled':''}><span>${i+1}</span><strong>${esc(stepName(x,t))}${x.when?' · '+esc(x.when):''}${x.type==='legacy'?t('（只读）',' (read-only)'):''}</strong></label>`).join('')}</div>
+      <div id="wmCrossMap"></div>
+      <div id="wmCrossInfo" role="status"></div>
+      <p class="wm-cross-note">${t('保留原顺序和目标板的布局、密度、样本及已有步骤。复制后两板的步骤独立编辑。','Keep the step order and the destination layout, densities, sample and existing steps. Edit the copies independently.')}</p>
+      <div class="buttons"><button type="button" class="secondary" data-action="close">${t('取消','Cancel')}</button><button class="primary" id="wmCrossApply" type="submit"></button></div>
+    </form>`)
+   const form=document.getElementById('wmCross'),get=id=>form.querySelector('#'+id)
+   const all=get('wmCheckAll'),dest=get('wmDest'),apply=get('wmCrossApply'),info=get('wmCrossInfo'),map=get('wmCrossMap')
+   const boxes=Array.from(form.querySelectorAll('input:not(:disabled)')),mapping=new Map()
+   const insert=get('wmInsert')
+   function positions(){
+     const existing=s.flow[dest.value]?.steps||[]
+     get('wmInsertLabel').hidden=!existing.length
+     insert.innerHTML=option('',t('追加到末尾','End of workflow'),true)+existing.map((x,i)=>option(x.id,t(`第 ${i+1} 步之前`,`Before step ${i+1}`)+' · '+stepName(x,t))).join('')
+   }
+   let plan
+   const update=()=>{
+     const keys=boxes.filter(b=>b.checked).map(b=>b.value)
+     all.textContent=keys.length===boxes.length?t('取消全选','Clear all'):t('全选','Select all')
+     plan=null
+     apply.disabled=true
+     apply.textContent=t(`复制 ${keys.length} 步`,`Copy ${keys.length} ${keys.length===1?'step':'steps'}`)
+     map.innerHTML=''
+     try{plan=planPlateCopy(s,dest.value,keys,t,mapping,insert.value)}
+     catch(e){info.textContent=e.message;return}
+     const board={...s,plateType:plan.to}
+     const existing=s.conditions.filter(g=>groupWells(board,g.id).length)
+     if(existing.length&&plan.absent.size){
+       map.innerHTML=[...plan.absent].map(id=>{
+         const group=s.conditions.find(g=>g.id===id)
+         return `<label class="wf-field">${esc(group?label(group):id)} → ${esc(plateTitle(board))}<select data-map="${esc(id)}">${option('',t('复制后再选组','Assign after copying'),!mapping.has(id))}${existing.map(g=>option(g.id,label(g),mapping.get(id)===g.id)).join('')}</select></label>`
+       }).join('')
+     }
+     const warnings=plan.messages.slice()
+     if(plan.different)warnings.unshift(t(`${sizeOf(from)} 孔 → ${sizeOf(plan.to)} 孔。沿用原参数，请核对每孔体积和试剂用量。指定孔位需重选。`,`${sizeOf(from)} → ${sizeOf(plan.to)} wells. Check volumes and reagents before use. Reselect fixed wells.`))
+     const summary=t(`目标板已有 ${plan.start} 步，复制后共 ${plan.start+keys.length} 步。`,`Destination steps · ${plan.start} → ${plan.start+keys.length}`)
+     info.innerHTML=`<b>${summary}</b>`+(warnings.length?'<div class="wm-cross-review">'+warnings.map(v=>'<div>'+esc(v)+'</div>').join('')+'</div>':'')
+     apply.disabled=false
+   }
+   all.onclick=()=>{const check=boxes.some(b=>!b.checked);boxes.forEach(b=>b.checked=check);update()}
+   form.onchange=e=>{
+     const el=e.target
+     if(el===dest){mapping.clear();positions()}
+     if(el.hasAttribute('data-map'))mapping.set(el.dataset.map,el.value)
+     update()
+   }
+   form.onsubmit=e=>{
+     e.preventDefault()
+     if(!plan||apply.disabled)return
+     form.closest('dialog').close()
+     finish(plan)
+   }
+   positions()
+   update()
+ }
+ let dragged=null
+ const reset=()=>{
+   dragged=null
+   tabs.classList.remove('wm-copying')
+   tabs.querySelector('.wm-copy-over')?.classList.remove('wm-copy-over')
+ }
+ const target=e=>{
+   const tab=e.target.closest('button[data-pp=board]')
+   const id=tab&&plateKeys(s)[Number(tab.dataset.i)]
+   return dragged&&others.includes(id)?{tab,id}:null
+ }
+ tabs.addEventListener('dragover',e=>{
+   const dest=target(e)
+   tabs.querySelector('.wm-copy-over')?.classList.remove('wm-copy-over')
+   if(!dest)return
+   e.preventDefault();e.dataTransfer.dropEffect='copy'
+   dest.tab.classList.add('wm-copy-over')
+ })
+ tabs.addEventListener('dragleave',e=>{
+   if(!tabs.contains(e.relatedTarget))tabs.querySelector('.wm-copy-over')?.classList.remove('wm-copy-over')
+ })
+ tabs.addEventListener('drop',e=>{
+   const dest=target(e)
+   if(!dest)return
+   e.preventDefault()
+   const ids=dragged
+   reset()
+   open(ids,dest.id,true)
+ })
+ return {open,reset,start(i){
+   const step=steps[i]
+   if(!others.length||!step||step.type==='legacy')return
+   dragged=[step.id]
+   tabs.classList.add('wm-copying')
+ }}
+}
+
+return {planPlateCopy, applyPlateCopy, plateCopier};
+})();
+
 // record.mjs
 const wm_record = (() => {
 const {linksFor,recipeLinks} = wm_library;
@@ -3228,6 +3481,7 @@ return {volumeSummary, description, stepRows, flowCSV, resultsBlock, routes, rep
 
 // builder.mjs
 const wm_builder = (() => {
+const {plateCopier} = wm_crossplate;
 const {recipePicker,sampleOf,bindRecipe} = wm_library;
 const {scopeFor,runWorkflow,pipeline,titles,stepName,typeName,makeStep,moveStep,sources,reference,relink,dhRef} = wm_work;
 const {reportBody,resultsBlock,reportCSS,stepRows,flowCSV,routes,volumeSummary} = wm_record;
@@ -3320,7 +3574,7 @@ function properties(s,x,i,t,prefs,entries){
  }else if(m==='media'){
    a+=select('mode',t('操作','Mode'),[['replace',t('全量换液','Replace')],['add',t('补加','Top up')]])+f('vol',d.mode==='add'?t('每孔补加体积','Addition / well'):L('vol'))
  }else if(m==='if'){
-   a+=select('targets',L('targets'),[['both','Ki67 + PAX7'],['ki','Ki67'],['pax','PAX7']])+select('@control',t('另计仅二抗对照组','Additional secondary-only group'),[['',t('无','None')],...s.conditions.filter(g=>groupWells(s,g.id).length).map(g=>[g.id,label(g)])],false,x.control)
+   a+=select('targets',L('targets'),[['both','Ki67 + PAX7'],['ki','Ki67'],['pax','PAX7']])+select('@control',t('另计仅二抗对照组','Additional secondary-only group'),[['',t('无','None')],...s.conditions.filter(g=>groupWells(s,g.id).length).map(g=>[g.id,label(g)]),...(x.control&&!groupWells(s,x.control).length?[[x.control,t('原组已失效','Group unavailable')]]:[])],false,x.control)
    a+=f('vol',t('每孔一抗','Primary / well'))+f('secVol')
    for(const [k,name,host] of [['ki','Ki67','Rabbit'],['pax','PAX7','Mouse']]){
      if(!['both',k].includes(d.targets))continue
@@ -3370,11 +3624,13 @@ function scopeForm(s,x,t){
  }
  return body
 }
-function mountWorkflow({slot,s,library,stage,t,get,track,store,change,render,go,ask,dialog,notify,output,reportT,langMenu}){
+function mountWorkflow({slot,tabs,s,library,stage,t,get,track,store,change,render,go,ask,dialog,notify,output,reportT,langMenu}){
  const list=pipeline(s),flow=trial(s),prefs=get('prefs',null),dial=get('dial',false)
  let idx=list.findIndex(x=>x.id===flow.focus);if(idx<0&&list.length)idx=0
  const x=list[idx],D=v=>slot.querySelector(v)
  const results=()=>runWorkflow(s,t,dial)
+ const copier=stage===1&&plateKeys(s).length>1?plateCopier({tabs,s,t,dialog,change,notify}):null
+ const canCopy=copier&&list.some(x=>x.type!=='legacy')
  const all=usedWells(s),n=sizeOf(s.plateType)
  const row=(r)=>`<div draggable="true" class="wf-item ${r.i===idx?'active':''}" data-row="${r.i}">
  <button type="button" class="wf-jump" data-wf="focus" data-v="${r.i}" ${r.i===idx?'aria-current="step"':''}><b>${String(r.i+1).padStart(2,'0')}</b><span><strong>${esc(r.title)}</strong>
@@ -3409,6 +3665,7 @@ function mountWorkflow({slot,s,library,stage,t,get,track,store,change,render,go,
    slot.innerHTML=style+`<div class="wf-layout"><aside class="wf-side"><div class="card wf-tools">
    <div class="wf-head"><h2>${icon('plus',19)}${t('添加步骤','Add steps')}</h2><button type="button" class="textBtn" data-action="presets">${t('个人预设','Presets')}</button></div><div class="wf-library">${paletteButtons}</div></div>
    <div class="card wf-timeline"><div class="wf-head"><h2>${t('当前流程','Workflow')} · ${list.length}</h2><span class="wf-muted">${t('拖动或点 ↑↓','Drag or use ↑↓')}</span></div>
+   ${canCopy?`<div class="wm-plate-tools">${btn('cross',icon('copy',16)+t('复制到其他板','Copy to another plate'),'','pbtn wm-accent')}<small>${t('可多选或全选，也可将步骤拖到上方的孔板标签。','Select one or more steps, or drag a step to a plate tab above.')}</small></div>`:''}
    <div id="wflist"></div><div data-end="true" class="wf-drop">${t('拖到这里追加步骤','Drop here to append')}</div>
    <div id="wfpaths"></div>${btn('review',t('预览与导出','Preview & export')+' →','','primary')}</div></aside>
    <section class="card wf-edit">${edit}</section></div>`
@@ -3481,6 +3738,7 @@ function mountWorkflow({slot,s,library,stage,t,get,track,store,change,render,go,
    const b=e.target.closest('button[data-wf]');if(!b)return
    const k=b.dataset.wf,v=b.dataset.v,j=+v
    if(k==='add')return add(v)
+   if(k==='cross'&&canCopy)return copier.open([x?.type!=='legacy'?x.id:list.find(v=>v.type!=='legacy').id])
    if(k==='panel'&&panel){
      if(v!==panel)change(()=>{x.type=v==='phalloidin'?'ph':'if';x.d.panel=v})
      document.querySelector(`button[data-wf=panel][data-v="${v}"]`)?.focus({preventScroll:true})
@@ -3555,15 +3813,17 @@ function mountWorkflow({slot,s,library,stage,t,get,track,store,change,render,go,
  slot.addEventListener('dragstart',e=>{
    const el=e.target.closest('[draggable=true]');if(!el)return
    dragging=el.dataset.row!=null?{i:Number(el.dataset.row)}:{k:el.dataset.v}
-   e.dataTransfer.setData('text/plain',el.textContent);e.dataTransfer.effectAllowed='move'
+   if(dragging.i!=null)copier?.start(dragging.i)
+   e.dataTransfer.setData('text/plain',el.textContent)
+   e.dataTransfer.effectAllowed=dragging.i!=null&&copier?'copyMove':'move'
  })
  const dropTarget=e=>e.target.closest('[data-row],[data-end]')
  const clear=()=>slot.querySelectorAll('.wf-overdrop').forEach(el=>el.classList.remove('wf-overdrop'))
  slot.addEventListener('dragover',e=>{const el=dropTarget(e);if(!dragging||!el)return;e.preventDefault();clear();el.classList.add('wf-overdrop')})
- slot.addEventListener('dragend',()=>{clear();dragging=null})
+ slot.addEventListener('dragend',()=>{copier?.reset();clear();dragging=null})
  slot.addEventListener('drop',e=>{
    const el=dropTarget(e);if(!dragging||!el)return
-   e.preventDefault();const target=el.dataset.row==null?list.length:+el.dataset.row
+   e.preventDefault();copier?.reset();const target=el.dataset.row==null?list.length:+el.dataset.row
    if(dragging.k)add(dragging.k,target)
    else move(dragging.i,Math.min(target,list.length-1))
    clear();dragging=null
@@ -3874,7 +4134,7 @@ function makePlanner({root,t,title,dialog,notify,get,set,send,back,importPresets
    root.querySelector('.p-board').remove();root.querySelector('.p-side').remove()
    const slot=document.createElement('div');slot.className='wf-shell'
    strip.after(slot)
-   mountWorkflow({slot,s,library,stage,t,reportT,langMenu,get,track,store,change,render,go,ask,dialog,notify,output:exportFile})
+   mountWorkflow({slot,tabs,s,library,stage,t,reportT,langMenu,get,track,store,change,render,go,ask,dialog,notify,output:exportFile})
  }
  function go(i){stage=Math.min(2,i);render();root.scrollIntoView({block:'start'})}
  function input(id,name,v='',type='text',wide=false,max=30){
@@ -4217,6 +4477,7 @@ function guide(){
   const items=[
     [t('实验工作站','Experiment workflow'),t('先选板型和条件，选孔并填入。编排步骤时可点击添加、拖动排序，也可用上下箭头调整。按组步骤跟随布板，固定孔变更后需复核。实验清单可打印、导出 HTML 或 CSV，完整设计 JSON 可重新编辑。快捷计算独立使用。','Assign groups to wells. Add steps, then drag or use arrows to reorder. Groups follow the layout. Recheck fixed wells after changes. Print or export HTML and CSV. Save JSON to edit later. Quick tools are standalone.')],
     [t('多块孔板','Multiple plates'),t('用「添加孔板」混用不同规格，或用「复制板」复用布局。点板名切换。在「导出」下载全部孔板清单与逐孔数据。','Add plates of any supported format, or duplicate a layout. Select a plate by name. Export the full set of run sheets or well data from Export.')],
+    [t('跨板复制步骤','Copy steps across plates'),t('在「编排步骤」把步骤拖到另一块板的标签上，默认追加到末尾。点「复制到其他板」可以多选、全选或指定插入位置。目标板保留原布局和样本，复制的步骤独立编辑。板型不同时请核对每孔体积和指定孔位。','In Workflow, drag a step to another plate tab to append it. Use Copy to another plate to select several steps, select all or choose an insertion point. The destination keeps its layout and sample. Copies are independent. Check volumes and fixed wells across plate formats.')],
     [t('按孔位记录接种密度','Record densities by well'),t('条件与密度独立，选孔后可直接点「接种密度」。0 表示只加培养基，未填表示未知。已记录密度时，新建接种步骤会默认分批计算，每批单独加预留。原有步骤可在「接种密度来源」切换。','Select wells and choose Set density with or without a group. Zero means medium only. A missing entry is unknown. New seeding steps use recorded densities when available and apply extras per batch. Switch existing steps under Seeding density source.')],
     [t('包埋与转染','Encapsulation and transfection'),t('6 孔与 96 孔可主动载入厂家示例。包埋可直接作为首步。凝胶和覆盖液分开记录，转染按整孔换液计算。同一批液对应一个配方，多个配方请复制步骤分别选组。','For 6 and 96 wells, load manufacturer examples on demand. Encapsulation can be the first step. Gel and overlay stay separate. Transfection replaces medium. Duplicate a step for each distinct recipe.')],
     [t('试剂库','Reagent library'),t('按板记录细胞系与传代数。关联培养基与 IF 缓冲液后，点击清单内名称即可查看版本。配方明细单独保存在本机试剂库，请另行备份。','Record cell line and passage per plate. Select medium and IF buffers and click their names to view linked revisions. Back up the local library separately from the design.')],
