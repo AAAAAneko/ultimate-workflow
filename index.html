@@ -846,6 +846,7 @@ body[data-mode=if] .metrics.wm-four,.wf-result .metrics.wm-four{grid-template-co
 .wm-plate-tools{display:grid;gap:6px;margin:10px 0 13px}
 .wm-plate-tools .pbtn{width:100%;gap:7px;min-height:39px}
 .wm-plate-tools small{color:#516a79;font-size:.82rem;line-height:1.45}
+.wm-tabs.wm-copying .wm-tab>*{pointer-events:none}
 .wm-tabs.wm-copying .wm-tab[aria-pressed=false]{border:1px dashed #348e86;background:#ebfaf7;color:#00665e}
 .wm-tabs.wm-copying .wm-tab.wm-copy-over[aria-pressed=false]{border:1px solid #007b71;background:#ccf3eb;box-shadow:0 0 0 2px #007b7155}
 @media(min-width:801px){#planner:has(.wm-plate-tools) .wm-plates{position:sticky;top:0;z-index:6;background:#f5f8f9;padding-block:7px}#planner:has(.wm-plate-tools) .wf-item{scroll-margin-top:90px}}
@@ -3248,13 +3249,18 @@ function plateCopier({tabs,s,t,dialog,change,notify}){
    const id=tab&&plateKeys(s)[Number(tab.dataset.i)]
    return dragged&&others.includes(id)?{tab,id}:null
  }
- tabs.addEventListener('dragover',e=>{
+ // A quick drop can end on the first event over a plate. Accept it on
+ // entry too, and keep the entire label as a single drop target.
+ const hover=e=>{
    const dest=target(e)
-   tabs.querySelector('.wm-copy-over')?.classList.remove('wm-copy-over')
+   const last=tabs.querySelector('.wm-copy-over')
+   if(last!==dest?.tab)last?.classList.remove('wm-copy-over')
    if(!dest)return
    e.preventDefault();e.dataTransfer.dropEffect='copy'
-   dest.tab.classList.add('wm-copy-over')
- })
+   if(last!==dest.tab)dest.tab.classList.add('wm-copy-over')
+ }
+ tabs.addEventListener('dragenter',hover)
+ tabs.addEventListener('dragover',hover)
  tabs.addEventListener('dragleave',e=>{
    if(!tabs.contains(e.relatedTarget))tabs.querySelector('.wm-copy-over')?.classList.remove('wm-copy-over')
  })
