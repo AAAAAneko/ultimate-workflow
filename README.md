@@ -25,6 +25,8 @@ Plan a plate and build a run sheet for the wells you actually use. A workflow ca
 
 - **Add plate** creates a separate 6-, 24-, 48- or 96-well plate in this experiment. For example, add two 96-well plates to a 6-well source plate. Name them by purpose or time point. Select a tab to switch plates and use **Manage** to rename or remove one. The empty first plate has a format selector.
 - **Duplicate** copies the layout, densities and sample to a new plate of the same format. Include the workflow if needed. The copy has independent steps. Links inside it point to the copied steps. Links to other plates keep their original source. A plate in use as a source cannot be removed until unlinked.
+- **Copy to another plate** sends selected steps to a plate that already exists. Drag one step onto another plate tab to append it. On any screen, use the button above the workflow list to select several steps or all editable steps, choose a destination and optionally insert before an existing step. One undo restores the prior state. Historical snapshots stay on their original plate.
+- Each copy has its own parameters and time label. The destination keeps its layout, recorded densities, sample and existing steps. Counts and volumes are recalculated for the assigned wells. Check volume settings when plate formats differ. Choose new fixed wells if the original positions cannot be used. Missing groups can be mapped in the dialog or assigned afterward. Cell-source links are rebuilt only within the copied set. If a source is omitted, reselect it and check the concentration. Recovered counts are left blank.
 - Each plate keeps its own wells, cell line, passage, medium and ordered steps. The project, date, notes and group definitions are shared. To change a condition for just one plate, duplicate the group and assign that copy to those wells.
 - Groups and densities are independent. Select wells and choose **Set density** to record cells per well, even without a group. Zero denotes a medium-only blank. A missing value is unknown. The density view colors the same value identically across conditions. Tap a density badge to select all wells with that value.
 - **Set group** changes the assignment only. Under **Clear…**, choose **Clear groups only**, **Clear densities only** or both. Removing a group preserves its recorded densities on every plate. Old assignments are kept on import. To remove an unwanted Control label from an old design, select those wells and clear groups only.
@@ -110,6 +112,12 @@ Manufacturer examples were transcribed from the Dharmacon *DharmaFECT siRNA tran
 4. 选孔后点「接种密度」，不需要先选实验条件。密度为 0 表示只加培养基，未填表示未知。切换到「密度」视图，相同密度的孔使用相同颜色，点击密度标签可一次选中这些孔。切回「条件」视图可选中仅有密度的未分组孔。
 5. 新增「细胞接种」步骤时，如已记录密度，默认选择「已填密度」。每种密度分别配液、分别加预留。已分组但没有密度的孔会列为未计入。按孔位计算时，改选「全部已用孔」会要求补齐所有已用孔的密度。旧步骤保留原设置，可在「接种密度来源」切换为「按孔位记录分批计算」。后续处理按「已分组孔」执行时不会纳入未分组孔，必要时可选「已填密度」或「指定孔位」。
 6. 「导出」可下载全部板的图文清单、步骤 CSV 和逐孔 CSV。逐孔表保留板编号、板名、规格、孔位和布局中记录的密度，空值与 0 分开。手填覆盖值见步骤清单。6 + 96 + 96 孔板会得到 198 行数据和一行表头。整套清单的上游步骤只列一次，单板清单附上关联的来源步骤。
+
+**复制到已有孔板**
+
+在「编排步骤」把单个步骤拖到另一块板的标签上，即可追加到目标板末尾。点「复制到其他板」可多选或全选可编辑步骤，也可以插在目标板某一步之前。一次撤销会恢复整次复制前的状态。旧版只读记录保留在原板。
+
+两板的步骤参数和时间点各自独立。目标板保留原有布局、密度、样本和步骤，按目标孔位重新计算。若板型不同，请核对每孔体积和试剂用量。指定孔位不匹配时需重选。目标板缺少分组时，可在复制窗口指定对应组，或复制后再选。只有一起复制的细胞来源才会在目标板重新关联。来源未复制时，请重新选择来源并核对浓度。实测回收量留空。
 
 调整条件不会改变密度。「清除…」可单独清除条件、单独清除密度，或同时清除两项。旧设计中的分组会保留。如果有旧版自动填入的 Control，请选中相应孔位，点击「清除… → 仅清除条件」。
 
