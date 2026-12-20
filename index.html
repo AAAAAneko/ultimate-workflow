@@ -4243,12 +4243,13 @@ function schedule(plates,t){
  }
  return [...slots.values()].sort((a,b)=>(a.m??Infinity)-(b.m??Infinity))
 }
-const identity=(g,t)=>{
+const identity=(g,t,includeType=true)=>{
  const {x}=g.r,d=x.d
  const params=x.type==='seed'?[g.sample.cell,g.sample.passage,g.medium[1],d.stock+' cells/mL',vol(number(d.kind==='split'?d.dose:d.vol))+t(' 悬液/孔',' suspension/well'),vol(number(d.vol))+t(' 本步结束时的每孔体积',' per well after this step')]:
  x.type==='stain'?['Calcein AM '+d.cal+' '+d.calU+' → '+d.calT+' '+d.calTU,'DRAQ5 '+d.dra+' '+d.draU+' → '+d.draT+' '+d.draTU,vol(number(d.vol))+t('/孔','/well'),t('保留 ','Retain ')+vol(number(d.left))]:
  [g.medium[1],d.pct+'%',vol(number(d.vol))+t('/孔','/well')]
- return [typeName(x,t),g.time==null?t('起始步骤，时间未填','Initial step, time not entered'):timeText(g.time),...params].join(' · ')
+ const time=g.time==null?t('起始步骤，时间未填','Initial step, time not entered'):timeText(g.time)
+ return [...(includeType?[typeName(x,t)]:[]),time,...params].join(' · ')
 }
 const table=(head,rows)=>'<div class="bk-scroll"><table><thead><tr>'+head.map(v=>'<th>'+esc(v)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map((v,i)=>'<td data-label="'+esc(head[i]||'')+'">'+esc(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'
 function seedBatchTotal(g,extra,t){
@@ -4258,17 +4259,19 @@ function seedBatchTotal(g,extra,t){
  const total=unit*sum(g.batches.map(b=>b.wells+extra))
  return t('各批合计（含预留） · ','All batches including extras · ')+numStr(cells)+t(' 个细胞 · ',' cells · ')+vol(total)+t(' 悬液',' suspension')
 }
-function batchReport(g,extra,id,t,dial,boards,brief){
- const name=t('合并配液 ','Shared preparation ')+id
- const label=identity(g,t)
+function batchReport(g,extra,firstTube,t,dial,boards,brief){
+ const type=typeName(g.r.x,t)
+ const name=type+t(' · 跨板合并配液',' · Shared preparation')
+ const plates=t('适用孔板：','Plates: ')+g.items.map(({p})=>p.name).join(t('、',', '))
+ const label=identity(g,t,false)
  const reserve=t('每批预留 ','Extras per batch ')+extra+t(' 孔，原各板合计 ',' wells, original sum ')+g.reserve
  const totals=seedBatchTotal(g,extra,t)
- const rows=[[name,label],[reserve],...(g.r.x.note?[[g.r.x.note]]:[]),...(totals?[[totals]]:[])]
- let html=`<section class="bk-pool wf-paper" id="batch-${id}"><h3>${name}</h3><p>${esc(label)}</p><p>${reserve}</p>${totals?`<p><b>${totals}</b></p>`:''}`
+ const rows=[[name,label],[plates],[reserve],...(g.r.x.note?[[g.r.x.note]]:[]),...(totals?[[totals]]:[])]
+ let html=`<section class="bk-pool wf-paper" id="batch-${firstTube}"><h3>${esc(name)}</h3><p><b>${esc(plates)}</b></p><p>${esc(label)}</p><p>${reserve}</p>${totals?`<p><b>${totals}</b></p>`:''}`
  if(g.r.x.note)html+='<p class="wf-notes">'+esc(g.r.x.note)+'</p>'
  const notes=new Map()
- for(const b of pool(g,extra,t,dial)){
-   const sub=name+(b.density!==null?' · '+fmt(b.density)+' cells/well':'')
+ for(const [i,b] of pool(g,extra,t,dial).entries()){
+   const sub='Tube '+(firstTube+i)+' · '+(b.density!==null?fmt(b.density)+' cells/well':type)
    const heading=sub+' · '+b.wells+t(' 实验孔',' sample wells')+' + '+extra+t(' 预留',' extra')
    const head=[t('孔板','Plate'),t('步骤','Step'),t('孔数','Wells'),t('孔位','Positions')]
    const map=b.allocations.map((a,i)=>{
@@ -4471,7 +4474,13 @@ function compose(plates,view,choices,t,dial=false,brief=false){
  if(view==='one'&&!brief)return {html:reportBody(s,t,dial),rows:flowCSV(s,t,dial)}
  const matches=compatible(plates)
  const active=view==='one'?[]:matches.filter(g=>choices.has(g.key))
- const shared=active.map((g,i)=>batchReport(g,choices.get(g.key),'M'+(i+1),t,dial,boards,brief))
+ // Each shared recipe gets one tube label across the entire report.
+ let nextTube=1
+ const shared=active.map(g=>{
+   const report=batchReport(g,choices.get(g.key),nextTube,t,dial,boards,brief)
+   nextTube+=g.batches.length
+   return report
+ })
  const wells=sum(boards.map(p=>p.wells))
  const cells=boards.every(p=>p.cells!=null)?sum(boards.map(p=>p.cells)):null
  const valid=Number.isSafeInteger(cells)
