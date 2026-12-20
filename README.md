@@ -37,6 +37,13 @@ Plan a plate and build a run sheet for the wells you actually use. A workflow ca
 - **Export** offers a combined HTML run sheet, a sectioned CSV of all steps and a rectangular CSV of all wells. The last file has one row per physical well, with plate ID, name, format and density. Three plates of 6, 96 and 96 wells yield 198 rows plus a header. An empty field and a zero are distinct. Per-well data reflect the layout record. Step reports retain any manual overrides.
 - The full report lists each plate once. A single-plate run sheet also includes relevant upstream steps. A source link records provenance. Enter the recovered stock independently. Starting volumes and yields are not inferred across plates.
 
+## Reading the plate and run sheet
+
+- The blue tab identifies the active plate. Selected wells have a violet outline and a corner marker. Assignment colours stay as entered. **Zoom** enlarges a 48- or 96-well layout. **Fit** returns to the overview.
+- In **Timeline**, use the time and plate directory to jump between sections. Narrow screens have a drop-down instead. The highlight tracks your reading position. It does not mark a step complete.
+- For adjacent, nonoverlapping alamarBlue additions at the same time and percentage, a compact table shows the existing volume, addition per well, pipette, repetitions and total. Select a row to locate the wells. Original steps are available under **Step details and calculations**.
+- The compact table is limited to exact one-draw additions using tracked volumes, with no extra wells, incubation, special instructions or warnings. It does not combine physical batches. CSV and design JSON keep the individual records. The printable report omits navigation and retains warnings.
+
 ## Previewing and sharing preparation across plates
 
 - **Run sheet** opens on **All plates** for multi-plate designs. Choose a subset, open a thumbnail for the full plate record or use **Timeline** for steps grouped by their start time. **Single plate** keeps independent quantities. A one-plate experiment opens directly on its own sheet.
@@ -134,6 +141,13 @@ Manufacturer examples were transcribed from the Dharmacon *DharmaFECT siRNA tran
 两板的步骤参数和时间点各自独立。目标板保留原有布局、密度、样本和步骤，按目标孔位重新计算。若板型不同，请核对每孔体积和试剂用量。指定孔位不匹配时需重选。目标板缺少分组时，可在复制窗口指定对应组，或复制后再选。只有一起复制的细胞来源才会在目标板重新关联。来源未复制时，请重新选择来源并核对浓度。实测回收量留空。
 
 调整条件不会改变密度。「清除…」可单独清除条件、单独清除密度，或同时清除两项。旧设计中的分组会保留。如果有旧版自动填入的 Control，请选中相应孔位，点击「清除… → 仅清除条件」。
+
+### 孔板和清单阅读
+
+- 蓝色标签标出当前板，选中孔位有紫色外圈和角标。实验分组沿用原来的颜色。48 孔和 96 孔布局可点「放大」查看大号孔位，点「还原」返回全板。
+- 「按时间查看」提供时间点和板号目录，窄屏改用下拉菜单。高亮表示当前阅读位置，不表示已完成操作。
+- 同一板上连续、同时间、同比例、孔位互不重叠的 alamarBlue 直接加液，可在一张表中对照。点击行可定位孔位，展开「查看原步骤与计算依据」可核对原记录。
+- 紧凑表仅用于沿用前一步体积、每孔一次可准确取液、无预留、无孵育时长、无特殊说明及警告的步骤。只合并显示，不合并实际配液。CSV 和设计 JSON 仍保留各步。打印时隐藏导航，保留警告。
 
 ### 多板清单与跨板合并配液
 
