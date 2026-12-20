@@ -25,7 +25,7 @@ Plan a plate and build a run sheet for the wells you actually use. A workflow ca
 
 - **Add plate** creates a separate 6-, 24-, 48- or 96-well plate in this experiment. For example, add two 96-well plates to a 6-well source plate. Name them by purpose or time point. Select a tab to switch plates and use **Manage** to rename or remove one. The empty first plate has a format selector.
 - **Duplicate** copies the layout, densities and sample to a new plate of the same format. Include the workflow if needed. The copy has independent steps. Links inside it point to the copied steps. Links to other plates keep their original source. A plate in use as a source cannot be removed until unlinked.
-- **Copy to another plate** keeps the source intact. Tick steps in the workflow or use **Select all**. Drag any checked step to another plate to append the selection in source order. An unchecked step copies on its own. For a specific insertion point, choose **Copy to another plate** and review the destination. Historical snapshots stay on their original plate.
+- **Copy to another plate** keeps the source intact. Open **Batch actions** and tick steps in the workflow or use **Select all**. Drag any checked step to another plate to append the selection in source order. An unchecked step copies on its own. For a specific insertion point, choose **Copy to another plate** and review the destination. Historical snapshots stay on their original plate.
 - **Undo** in the confirmation reverses the whole copy. You can also use **Undo** at the top of the current tab before reloading. A new edit dismisses the copy shortcut.
 - **Plate navigation** shows a draggable scrollbar and left/right buttons only when the tabs overflow. You can also swipe or scroll horizontally. When the scrollbar has focus, Home and End reach the first and last plate.
 - Each copy has its own parameters and time label. The destination keeps its layout, recorded densities, sample and existing steps. Counts and volumes are recalculated for the assigned wells. Check volume settings when plate formats differ. Choose new fixed wells if the original positions cannot be used. Missing groups can be mapped in the dialog or assigned afterward. Cell-source links are rebuilt only within the copied set. If a source is omitted, reselect it and check the concentration. Recovered counts are left blank.
@@ -37,12 +37,20 @@ Plan a plate and build a run sheet for the wells you actually use. A workflow ca
 - **Export** offers a combined HTML run sheet, a sectioned CSV of all steps and a rectangular CSV of all wells. The last file has one row per physical well, with plate ID, name, format and density. Three plates of 6, 96 and 96 wells yield 198 rows plus a header. An empty field and a zero are distinct. Per-well data reflect the layout record. Step reports retain any manual overrides.
 - The full report lists each plate once. A single-plate run sheet also includes relevant upstream steps. A source link records provenance. Enter the recovered stock independently. Starting volumes and yields are not inferred across plates.
 
+## Working from a run sheet
+
+- The first step opens the tool list automatically. On a populated plate, expand **Add steps** below the workflow or **Batch actions** above it. Extra wells stay visible. The transfer minimum and instrument controls are under **Pipetting settings**. Plate tabs summarize timing and task without changing plate names.
+- **Edit** opens the original plate and step. **Back to sheet** restores the view and row. Editing the design invalidates previously confirmed shared preparation. Check it again before exporting.
+- **Track progress** is optional. Check completed steps in the current design. Counts follow the selected plates. Edited steps need review. Copies start unchecked. Checks stay in this browser across reloads, outside design files and reports. Starting a new design or importing one clears these checks. Use **Preview another design** for read-only review.
+- **Export sheet** shows the selected plates, language, view and current preparation mode. **Bench sheet** keeps primary transfers, deviations and warnings. In Timeline, matching additions to existing medium can share a display table, with repetitions per plate. The plates remain separate. **Full report** keeps individual calculations and alternatives. **Save design** downloads an editable JSON for every plate.
+- To stop autofill, select **My recipes → Personal presets → Remove local presets → Remove**. Existing steps and saved recipes stay in place. Matching quick tool values are cleared.
+
 ## Reading the plate and run sheet
 
 - The blue tab identifies the active plate. Selected wells have a violet outline and a corner marker. Assignment colours stay as entered. **Zoom** enlarges a 48- or 96-well layout. **Fit** returns to the overview.
 - In **Timeline**, use the time and plate directory to jump between sections. Narrow screens have a drop-down instead. The highlight tracks your reading position. It does not mark a step complete.
 - For adjacent, nonoverlapping alamarBlue additions at the same time and percentage, a compact table shows the existing volume, addition per well, pipette, repetitions and total. Select a row to locate the wells. Original steps are available under **Step details and calculations**.
-- The compact table is limited to exact one-draw additions using tracked volumes, with no extra wells, incubation, special instructions or warnings. It does not combine physical batches. CSV and design JSON keep the individual records. The printable report omits navigation and retains warnings.
+- The compact table is limited to exact one-draw additions using tracked volumes, with no extra wells, incubation, special instructions or warnings. It does not combine physical batches. Full report CSV and design JSON keep the individual records. The printable report omits navigation and retains warnings.
 
 ## Previewing and sharing preparation across plates
 
@@ -50,7 +58,7 @@ Plan a plate and build a run sheet for the wells you actually use. A workflow ca
 - Enter elapsed times such as `0 h`, `48 h`, `30 min` or `Day 2` in the step time field. Free text and blank times remain separate after timed steps. Step names and incubation durations do not set the schedule.
 - **Combine batches** appears only for compatible steps on at least two selected plates. Candidates include matching cell seeding steps (specified cell line, passage, medium, stock and densities), live cell stains and final-volume alamarBlue premixes. Times must match. Untimed first seeding steps can be reviewed together. Direct additions stay separate.
 - Confirm shared timing and stocks first. The default extra wells per batch sum the selected plates’ extras. An edited value replaces that sum once per batch. The sheet recalculates each density separately, lists each plate’s allocation and replaces the individual recipes. **Separate** restores them. A changed plate selection, design edit or reload resets the choice.
-- Export HTML, CSV, copy or print from **Run sheet** for the current view. **Full design JSON** keeps all original plates and steps. The main **Export** menu keeps its independent plate reports. **Preview another design** opens a local design JSON without replacing or saving over the current experiment.
+- Export HTML, CSV, copy or print from **Run sheet** for the current view. **Save design** keeps all original plates and steps. The main **Export** button opens the same menu as **Export sheet**. **Preview another design** opens a local design JSON without replacing or saving over the current experiment.
 
 ## Selection, timing and staining
 
@@ -62,7 +70,7 @@ Plan a plate and build a run sheet for the wells you actually use. A workflow ca
 
 ## Reopening designs across versions
 
-Save **Run sheet → Full design JSON** before changing devices or updating a local copy. Use **Import** to reopen the design. Keep an original backup. Download the reagent library and personal presets separately for reuse. HTML, CSV and PDF are reports for reading.
+Save **Save design** before changing devices or updating a local copy. Use **Import** to reopen the design. Keep an original backup. Download the reagent library and personal presets separately for reuse. HTML, CSV and PDF are reports for reading.
 
 The site reads unversioned designs and `WellMix-Design` versions 2–4. Density-only wells or the **With density** scope require v4. The site writes v2 or v3 when the design remains compatible. Open v3 and v4 in this web release. Mac app 1.0.0 reads through v2. Website and Mac storage are separate. Unsupported versions and steps stop the import before replacing the current design.
 
@@ -118,7 +126,7 @@ Manufacturer examples were transcribed from the Dharmacon *DharmaFECT siRNA tran
 2. 在「编排步骤」只添加本次要做的操作。「活细胞染色」按 Calcein AM 和 DRAQ5 分组，每组分别填写起始浓度和孔内终浓度。工作流和快捷计算中，点击带向下箭头的单位即可切换。可以只接种、只包埋，或为不同组分别安排转染、药物处理和检测。按组选择会跟随布局重算。点「复制步骤」后重新选组，适合设置不同的处理时长、剂量或目标刚度。电脑可以拖动排序，手机可用上下箭头。
 3. 在 6 孔和 96 孔的转染或 LunaGel 步骤里，点击「载入示例」才会填入厂家参考值，之后均可编辑。时长可选 24 h、48 h 或手填。包埋按细胞沉淀、单细胞悬液、球体分别计算。目标刚度与交联记录分开填写。Collagen I 与 Matrigel 只按输入的批次浓度和体积核算。
 4. 如需在 KD 后转板，先填写来源板上的转染步骤，再添加或切换目标板、布板，在接种或包埋步骤的「细胞来源」中选前面的步骤。回收后重新计数，原孔液量不会带到新板。清单会附上关联的上游步骤。
-5. 「实验清单」可选中文或英文，支持复制、下载 HTML 和 CSV、打印或另存 PDF。手填内容保留原文。需要日后修改时，导出「完整设计 JSON」。同一个实验的所有孔板共用一份设计文件。
+5. 「实验清单」可选中文或英文，支持复制、下载 HTML 和 CSV、打印或另存 PDF。手填内容保留原文。需要日后修改时，导出「保存设计」。同一个实验的所有孔板共用一份设计文件。
 6. 在「快捷计算」填写参数后，点「个人预设 → 将快捷计算参数存为预设」，核对后保存到此浏览器。空白项保留先前的预设值。也可从「我的配方 → 个人预设 → 导入个人预设」选择自己的 JSON，核对后点击「导入到此浏览器」。新步骤会自动使用对应预设，已建步骤可点「重填个人预设」。预设可保存 Calcein AM 和 DRAQ5 的起始浓度、孔内终浓度和单位，以及 Phalloidin 成像通道。旧文件仍可导入。已启用预设时可以只更新活细胞染色预设和文件中提供的 Phalloidin 通道，保留其余本机设置。不同浏览器和手机需要分别导入。公开仓库请勿上传个人文件。
 
 ### 一次实验使用多块板
@@ -132,7 +140,7 @@ Manufacturer examples were transcribed from the Dharmacon *DharmaFECT siRNA tran
 
 **复制到已有孔板**
 
-在「当前流程」勾选步骤或点「全选」，把任一已勾选步骤拖到目标板，就能按原顺序整批追加。拖动未勾选的步骤只复制该步。点「复制到其他板」可以核对选择、指定目标板和插入位置。旧版只读记录保留在原板。
+在「当前流程 → 批量操作」勾选步骤或点「全选」，把任一已勾选步骤拖到目标板，就能按原顺序整批追加。拖动未勾选的步骤只复制该步。点「复制到其他板」可以核对选择、指定目标板和插入位置。旧版只读记录保留在原板。
 
 点击复制提示中的「撤销」可以一次撤回整批复制。提示消失后，可在原标签页顶部使用「撤销」。新的编辑会关闭复制提示，刷新页面会清空撤销历史。
 
@@ -142,12 +150,20 @@ Manufacturer examples were transcribed from the Dharmacon *DharmaFECT siRNA tran
 
 调整条件不会改变密度。「清除…」可单独清除条件、单独清除密度，或同时清除两项。旧设计中的分组会保留。如果有旧版自动填入的 Control，请选中相应孔位，点击「清除… → 仅清除条件」。
 
+### 编辑、执行与导出
+
+- 空流程自动展开步骤菜单。已有步骤时，从列表下方的「添加步骤」打开工具。额外预留孔数直接显示，移液下限和枪型放在「移液设置」里。板名下方会自动显示时间和检测项目。
+- 清单行的「编辑」打开原板和原步骤。「返回原清单」会定位到对应行。修改实验后请重新核对跨板合并设置。
+- 开启「记录进度」可逐步勾选。修改已完成步骤后需重新核对，复制的板和步骤不带进度。进度保存在当前浏览器，刷新后仍在，不随报告或 JSON 导出。新建或导入设计会清除勾选。仅查阅其他实验时用「预览其他设计」。
+- 「导出清单」显示当前板范围、语言、视图和配液方式。实验操作版保留主方案、偏差及警告。按时间查看时，相同的培养基补液步骤可共用一张表，分装次数按每板列出。完整记录版保留各步计算与备选方案。「保存设计」单独下载全部板的可编辑 JSON。
+- 关闭个人预设请点「我的配方 → 个人预设 · 导入 / 管理 → 移除本机预设 → 移除」。快捷计算中仍与预设匹配的值会清除。已有实验步骤和已存配方保留。
+
 ### 孔板和清单阅读
 
 - 蓝色标签标出当前板，选中孔位有紫色外圈和角标。实验分组沿用原来的颜色。48 孔和 96 孔布局可点「放大」查看大号孔位，点「还原」返回全板。
 - 「按时间查看」提供时间点和板号目录，窄屏改用下拉菜单。高亮表示当前阅读位置，不表示已完成操作。
 - 同一板上连续、同时间、同比例、孔位互不重叠的 alamarBlue 直接加液，可在一张表中对照。点击行可定位孔位，展开「查看原步骤与计算依据」可核对原记录。
-- 紧凑表仅用于沿用前一步体积、每孔一次可准确取液、无预留、无孵育时长、无特殊说明及警告的步骤。只合并显示，不合并实际配液。CSV 和设计 JSON 仍保留各步。打印时隐藏导航，保留警告。
+- 紧凑表仅用于沿用前一步体积、每孔一次可准确取液、无预留、无孵育时长、无特殊说明及警告的步骤。只合并显示，不合并实际配液。完整记录版 CSV 和设计 JSON 仍保留各步。打印时隐藏导航，保留警告。
 
 ### 多板清单与跨板合并配液
 
@@ -155,7 +171,7 @@ Manufacturer examples were transcribed from the Dharmacon *DharmaFECT siRNA tran
 - 在步骤的时间点栏填写 `0 h`、`48 h`、`30 min` 或 `Day 2`。自由文字和未填时间的步骤单独列在后面。步骤名称和孵育时长不参与时间排序。
 - 至少两块已选板存在兼容步骤时才显示「跨板合并配液」。支持细胞系、代次、培养基、原液、密度等一致的接种，以及同条件的活细胞染色和按终体积预配的 alamarBlue。时间点须一致，未填时间的首步接种可在确认同时操作后合并。直接向孔内追加的试剂仍按板列出。
 - 核对操作时间和原液，确认后才合并。每批预留默认相加，改填后以新数值为准。不同密度分别计算，合并表列出分配孔位，单板保留分装记录，避免重复配液。点「分开计算」即可恢复。改变选板范围、编辑实验或刷新会重置合并。
-- 清单内的 HTML、CSV、复制和打印跟随当前视图及选板范围。「完整设计 JSON」保存所有板的原始步骤。顶部「导出」仍按各板独立计算。「预览其他设计」可临时查看本机设计 JSON，返回时保留原实验。
+- 清单内的 HTML、CSV、复制和打印跟随当前视图及选板范围。「保存设计」保存所有板的原始步骤。顶部「导出」与「导出清单」共用同一设置。「预览其他设计」可临时查看本机设计 JSON，返回时保留原实验。
 
 ### 孔位、孵育时长与染色组合
 
@@ -165,7 +181,7 @@ Manufacturer examples were transcribed from the Dharmacon *DharmaFECT siRNA tran
 
 ### 跨版本继续编辑
 
-需要继续编辑时，保存「实验清单 → 完整设计 JSON」，之后用「导入」打开，保留一份原文件。换设备时另行导出试剂库和个人预设。HTML、CSV 和 PDF 用于查阅。
+需要继续编辑时，保存「保存设计」下载的 JSON，之后用「导入」打开，保留一份原文件。换设备时另行导出试剂库和个人预设。HTML、CSV 和 PDF 用于查阅。
 
 网页可导入无版本号的旧设计和 `WellMix-Design` v2、v3、v4。只填密度未分组的孔或「已填密度」范围会使用 v4。兼容旧版的设计仍按 v2 或 v3 保存。Mac App 1.0.0 最高支持 v2，v3 和 v4 请用新版网页打开。网页与 App 独立保存。遇到未知版本或步骤时，网站会在替换草稿前停止导入。
 
