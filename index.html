@@ -3556,14 +3556,23 @@ function setReadingView(slot){
    if(rail.clientHeight&&(a.offsetTop<rail.scrollTop||a.offsetTop+a.offsetHeight>rail.scrollTop+rail.clientHeight))rail.scrollTop=Math.max(0,a.offsetTop-32)
  }
  let anchor=null
+ const follow=i=>{
+   anchor={i,top:window.scrollY}
+   set(i)
+ }
+ // A selection made below the scroll marker takes priority, including
+ // keyboard activation and taps on a group when several plates fit on screen.
+ targets.forEach((panel,i)=>{
+   panel.onclick=()=>follow(i)
+   panel.onfocusin=()=>follow(i)
+ })
  const jump=i=>{
    const block=targets[i]
    if(!block)return
    const single=block.querySelector(':scope>details.bk-fold:only-child')
    if(single)single.open=true
    block.scrollIntoView({block:'start'})
-   anchor={i,top:window.scrollY}
-   set(i)
+   follow(i)
  }
  jumps.forEach((a,i)=>a.onclick=e=>{e.preventDefault();jump(i)})
  menu.onchange=()=>jump(menu.selectedIndex)
@@ -3579,7 +3588,7 @@ function setReadingView(slot){
    raf=requestAnimationFrame(()=>{
      raf=0
      if(!rail.isConnected)return
-     if(anchor&&Math.abs(anchor.top-window.scrollY)<3){set(anchor.i);return}
+     if(anchor&&Math.abs(anchor.top-window.scrollY)<24){set(anchor.i);return}
      anchor=null
      const line=menu.offsetHeight?176:128
      let idx=0
