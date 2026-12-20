@@ -37,6 +37,14 @@ Plan a plate and build a run sheet for the wells you actually use. A workflow ca
 - **Export** offers a combined HTML run sheet, a sectioned CSV of all steps and a rectangular CSV of all wells. The last file has one row per physical well, with plate ID, name, format and density. Three plates of 6, 96 and 96 wells yield 198 rows plus a header. An empty field and a zero are distinct. Per-well data reflect the layout record. Step reports retain any manual overrides.
 - The full report lists each plate once. A single-plate run sheet also includes relevant upstream steps. A source link records provenance. Enter the recovered stock independently. Starting volumes and yields are not inferred across plates.
 
+## Previewing and sharing preparation across plates
+
+- **Run sheet** opens on **All plates** for multi-plate designs. Choose a subset, open a thumbnail for the full plate record or use **Timeline** for steps grouped by their start time. **Single plate** keeps independent quantities. A one-plate experiment opens directly on its own sheet.
+- Enter elapsed times such as `0 h`, `48 h`, `30 min` or `Day 2` in the step time field. Free text and blank times remain separate after timed steps. Step names and incubation durations do not set the schedule.
+- **Combine batches** appears only for compatible steps on at least two selected plates. Candidates include matching cell seeding steps (specified cell line, passage, medium, stock and densities), live cell stains and final-volume alamarBlue premixes. Times must match. Untimed first seeding steps can be reviewed together. Direct additions stay separate.
+- Confirm shared timing and stocks first. The default extra wells per batch sum the selected plates’ extras. An edited value replaces that sum once per batch. The sheet recalculates each density separately, lists each plate’s allocation and replaces the individual recipes. **Separate** restores them. A changed plate selection, design edit or reload resets the choice.
+- Export HTML, CSV, copy or print from **Run sheet** for the current view. **Full design JSON** keeps all original plates and steps. The main **Export** menu keeps its independent plate reports. **Preview another design** opens a local design JSON without replacing or saving over the current experiment.
+
 ## Selection, timing and staining
 
 - Drag from an unselected well to add a rectangle. Start on a selected well to remove a rectangle. This changes the selection only. It preserves the assigned groups. The same gesture works in **Pick wells** for used wells. On touchscreens use the normal plate view for dragging. Zoomed view uses touch for panning.
@@ -47,7 +55,7 @@ Plan a plate and build a run sheet for the wells you actually use. A workflow ca
 
 ## Reopening designs across versions
 
-Save **Run sheet → Design JSON** before changing devices or updating a local copy. Use **Import** to reopen the design. Keep an original backup. Download the reagent library and personal presets separately for reuse. HTML, CSV and PDF are reports for reading.
+Save **Run sheet → Full design JSON** before changing devices or updating a local copy. Use **Import** to reopen the design. Keep an original backup. Download the reagent library and personal presets separately for reuse. HTML, CSV and PDF are reports for reading.
 
 The site reads unversioned designs and `WellMix-Design` versions 2–4. Density-only wells or the **With density** scope require v4. The site writes v2 or v3 when the design remains compatible. Open v3 and v4 in this web release. Mac app 1.0.0 reads through v2. Website and Mac storage are separate. Unsupported versions and steps stop the import before replacing the current design.
 
@@ -103,7 +111,7 @@ Manufacturer examples were transcribed from the Dharmacon *DharmaFECT siRNA tran
 2. 在「编排步骤」只添加本次要做的操作。「活细胞染色」按 Calcein AM 和 DRAQ5 分组，每组分别填写起始浓度和孔内终浓度。工作流和快捷计算中，点击带向下箭头的单位即可切换。可以只接种、只包埋，或为不同组分别安排转染、药物处理和检测。按组选择会跟随布局重算。点「复制步骤」后重新选组，适合设置不同的处理时长、剂量或目标刚度。电脑可以拖动排序，手机可用上下箭头。
 3. 在 6 孔和 96 孔的转染或 LunaGel 步骤里，点击「载入示例」才会填入厂家参考值，之后均可编辑。时长可选 24 h、48 h 或手填。包埋按细胞沉淀、单细胞悬液、球体分别计算。目标刚度与交联记录分开填写。Collagen I 与 Matrigel 只按输入的批次浓度和体积核算。
 4. 如需在 KD 后转板，先填写来源板上的转染步骤，再添加或切换目标板、布板，在接种或包埋步骤的「细胞来源」中选前面的步骤。回收后重新计数，原孔液量不会带到新板。清单会附上关联的上游步骤。
-5. 「实验清单」可选中文或英文，支持复制、下载 HTML 和 CSV、打印或另存 PDF。手填内容保留原文。需要日后修改时，导出「可编辑 JSON」。同一个实验的所有孔板共用一份设计文件。
+5. 「实验清单」可选中文或英文，支持复制、下载 HTML 和 CSV、打印或另存 PDF。手填内容保留原文。需要日后修改时，导出「完整设计 JSON」。同一个实验的所有孔板共用一份设计文件。
 6. 在「快捷计算」填写参数后，点「个人预设 → 将快捷计算参数存为预设」，核对后保存到此浏览器。空白项保留先前的预设值。也可从「我的配方 → 个人预设 → 导入个人预设」选择自己的 JSON，核对后点击「导入到此浏览器」。新步骤会自动使用对应预设，已建步骤可点「重填个人预设」。预设可保存 Calcein AM 和 DRAQ5 的起始浓度、孔内终浓度和单位，以及 Phalloidin 成像通道。旧文件仍可导入。已启用预设时可以只更新活细胞染色预设和文件中提供的 Phalloidin 通道，保留其余本机设置。不同浏览器和手机需要分别导入。公开仓库请勿上传个人文件。
 
 ### 一次实验使用多块板
@@ -127,6 +135,14 @@ Manufacturer examples were transcribed from the Dharmacon *DharmaFECT siRNA tran
 
 调整条件不会改变密度。「清除…」可单独清除条件、单独清除密度，或同时清除两项。旧设计中的分组会保留。如果有旧版自动填入的 Control，请选中相应孔位，点击「清除… → 仅清除条件」。
 
+### 多板清单与跨板合并配液
+
+- 多板实验打开「实验清单」默认显示「全部孔板」，可以选板、点缩略图看明细或「按时间查看」。单板实验直接显示本板清单。「单板详情」始终按单板独立计算。
+- 在步骤的时间点栏填写 `0 h`、`48 h`、`30 min` 或 `Day 2`。自由文字和未填时间的步骤单独列在后面。步骤名称和孵育时长不参与时间排序。
+- 至少两块已选板存在兼容步骤时才显示「跨板合并配液」。支持细胞系、代次、培养基、原液、密度等一致的接种，以及同条件的活细胞染色和按终体积预配的 alamarBlue。时间点须一致，未填时间的首步接种可在确认同时操作后合并。直接向孔内追加的试剂仍按板列出。
+- 核对操作时间和原液，确认后才合并。每批预留默认相加，改填后以新数值为准。不同密度分别计算，合并表列出分配孔位，单板保留分装记录，避免重复配液。点「分开计算」即可恢复。改变选板范围、编辑实验或刷新会重置合并。
+- 清单内的 HTML、CSV、复制和打印跟随当前视图及选板范围。「完整设计 JSON」保存所有板的原始步骤。顶部「导出」仍按各板独立计算。「预览其他设计」可临时查看本机设计 JSON，返回时保留原实验。
+
 ### 孔位、孵育时长与染色组合
 
 - 从未选中的孔开始拖动，矩形区域会加入选区。从已选孔开始拖动，矩形区域会移出选区。已填的实验条件保留。编排步骤中手选已填孔时也适用。手机在普通视图下拖选，放大视图下滑动可平移孔板。
@@ -135,7 +151,7 @@ Manufacturer examples were transcribed from the Dharmacon *DharmaFECT siRNA tran
 
 ### 跨版本继续编辑
 
-需要继续编辑时，保存「实验清单 → 可编辑 JSON」，之后用「导入」打开，保留一份原文件。换设备时另行导出试剂库和个人预设。HTML、CSV 和 PDF 用于查阅。
+需要继续编辑时，保存「实验清单 → 完整设计 JSON」，之后用「导入」打开，保留一份原文件。换设备时另行导出试剂库和个人预设。HTML、CSV 和 PDF 用于查阅。
 
 网页可导入无版本号的旧设计和 `WellMix-Design` v2、v3、v4。只填密度未分组的孔或「已填密度」范围会使用 v4。兼容旧版的设计仍按 v2 或 v3 保存。Mac App 1.0.0 最高支持 v2，v3 和 v4 请用新版网页打开。网页与 App 独立保存。遇到未知版本或步骤时，网站会在替换草稿前停止导入。
 
