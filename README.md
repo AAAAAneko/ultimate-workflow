@@ -37,11 +37,18 @@ Plan a plate and build a run sheet for the wells you actually use. A workflow ca
 - **Export** offers a combined HTML run sheet, a sectioned CSV of all steps and a rectangular CSV of all wells. The last file has one row per physical well, with plate ID, name, format and density. Three plates of 6, 96 and 96 wells yield 198 rows plus a header. An empty field and a zero are distinct. Per-well data reflect the layout record. Step reports retain any manual overrides.
 - The full report lists each plate once. A single-plate run sheet also includes relevant upstream steps. A source link records provenance. Enter the recovered stock independently. Starting volumes and yields are not inferred across plates.
 
+## Reusing a design and planning a schedule
+
+- **Templates** saves an independent copy of all plates, parameters and notes in the current browser. Use a template to start a new experiment with a new date. Check the original stock values and notes. Confirming replaces the open design and clears local progress and sharing. Save your current JSON first if you need it later. A template is local and can be lost when site data is cleared.
+- Open **Run sheet → Set start time** or click the project name. Enter the local date and time at 0 h. **Timeline** displays actual calendar times for elapsed steps. Each step time is the start. An optional incubation duration adds the planned end for alamarBlue and live cell staining. Leaving the clock blank preserves relative times. Free text stays unscheduled.
+- In **Combine batches**, choose fixed extra wells or a percentage. The percentage uses sample wells per tube and rounds each result up to a whole well. For example, 10% of 54 gives 6 extra wells (11.11% effective). This replaces the original per-plate extras. The default remains the sum of the original extras.
+- **More** contains import, quick tools and the reagent library. In Run sheet it also offers a temporary preview of another design.
+
 ## Working from a run sheet
 
 - The first step opens the tool list automatically. On a populated plate, expand **Add steps** below the workflow or **Batch actions** above it. Extra wells stay visible. The transfer minimum and instrument controls are under **Pipetting settings**. Plate tabs summarize timing and task without changing plate names.
 - **Edit** opens the original plate and step. **Back to sheet** restores the view and row. Editing the design invalidates previously confirmed shared preparation. Check it again before exporting.
-- **Bench mode** shows one task at a time with a plate map and a task selector. Check off shared tubes separately before dispensing on each plate. The bench count includes those tubes. The regular sheet counts plate steps only. Completing a task enables local tracking. Reopen Bench mode to resume. A temporary preview keeps its own progress until you exit.
+- **Bench mode** shows one task at a time with a plate map and a task selector. Check off shared tubes separately before dispensing on each plate. The sheet and Bench mode show separate counts for shared tubes and plate steps. Completing a task enables local tracking. Reopen Bench mode to resume. A temporary preview keeps its own progress until you exit.
 - **Design check** appears on the sheet and before export when an entry needs review. Check missing inputs, time conflicts, volume warnings and potential repeated transfers. Select a step in the live sheet to edit it. A flagged repetition may be intentional.
 - **Track progress** is optional. Check completed steps in the current design. Counts follow the selected plates. Edited steps need review. Copies start unchecked. Checks stay in this browser across reloads, outside design files and reports. Starting a new design or importing one clears these checks. Use **Preview another design** for read-only review.
 - **Export sheet** shows the selected plates, language, view and current preparation mode. **Bench sheet** keeps primary transfers, deviations and warnings. In Timeline, matching additions to existing medium can share a display table, with repetitions per plate. The plates remain separate. **Full report** keeps individual calculations and alternatives. **Save design** downloads an editable JSON for every plate.
@@ -60,7 +67,7 @@ Plan a plate and build a run sheet for the wells you actually use. A workflow ca
 - Enter elapsed times such as `0 h`, `48 h`, `30 min` or `Day 2` in the step time field. Free text and blank times remain separate after timed steps. Step names and incubation durations do not set the schedule.
 - **Combine batches** appears only for compatible steps on at least two selected plates. Candidates include matching cell seeding steps (specified cell line, passage, medium, stock and densities), live cell stains and final-volume alamarBlue premixes. Times must match. Untimed first seeding steps can be reviewed together. Direct additions stay separate.
 - Confirm shared timing and stocks first. The default extra wells per batch sum the selected plates’ extras. An edited value replaces that sum once per batch. The sheet recalculates each density separately, lists each plate’s allocation and replaces the individual recipes. **Separate** restores them. The browser restores confirmed groups, selected plates and extras after reload if the design still matches. Changing the selection or editing the design resets sharing. Temporary previews and design JSON do not carry these settings.
-- Export HTML, CSV, copy or print from **Run sheet** for the current view. **Save design** keeps all original plates and steps. The main **Export** button opens the same menu as **Export sheet**. **Preview another design** opens a local design JSON without replacing or saving over the current experiment.
+- Export HTML, CSV, copy or print from **Run sheet** for the current view. **Save design** keeps all original plates and steps. Use **Export sheet** in this view. **More → Preview another design** opens a local design JSON without replacing or saving over the current experiment.
 
 ## Selection, timing and staining
 
@@ -72,7 +79,7 @@ Plan a plate and build a run sheet for the wells you actually use. A workflow ca
 
 ## Reopening designs across versions
 
-Save **Save design** before changing devices or updating a local copy. Use **Import** to reopen the design. Keep an original backup. Download the reagent library and personal presets separately for reuse. HTML, CSV and PDF are reports for reading.
+Save **Save design** before changing devices or updating a local copy. Use **More → Import design / presets** to reopen the design. Keep an original backup. Download the reagent library and personal presets separately for reuse. HTML, CSV and PDF are reports for reading.
 
 The site reads unversioned designs and `WellMix-Design` versions 2–4. Density-only wells or the **With density** scope require v4. The site writes v2 or v3 when the design remains compatible. Open v3 and v4 in this web release. Mac app 1.0.0 reads through v2. Website and Mac storage are separate. Unsupported versions and steps stop the import before replacing the current design.
 
@@ -156,7 +163,7 @@ Manufacturer examples were transcribed from the Dharmacon *DharmaFECT siRNA tran
 
 - 空流程自动展开步骤菜单。已有步骤时，从列表下方的「添加步骤」打开工具。额外预留孔数直接显示，移液下限和枪型放在「移液设置」里。板名下方会自动显示时间和检测项目。
 - 清单行的「编辑」打开原板和原步骤。「返回原清单」会定位到对应行。修改实验后请重新核对跨板合并设置。
-- 「实验台模式」每次显示一项操作，可查看孔位或跳转。跨板合并时先逐管勾选配液，再按板勾选分装。实验台统计管数和板内步骤，普通清单只统计板内步骤。标记完成会开启本机进度记录，重新进入可继续。临时预览的进度在退出预览时清除。
+- 「实验台模式」每次显示一项操作，可查看孔位或跳转。跨板合并时先逐管勾选配液，再按板勾选分装。清单和实验台分别显示已配管数与板内步骤进度。标记完成会开启本机进度记录，重新进入可继续。临时预览的进度在退出预览时清除。
 - 清单和导出窗口在有问题时显示「设计检查」，汇总缺失输入、时间冲突、体积警告与疑似重复操作。点当前清单里的问题步骤可返回编辑。有意重复的操作可按原设计保留。
 - 开启「记录进度」可逐步勾选。修改已完成步骤后需重新核对，复制的板和步骤不带进度。进度保存在当前浏览器，刷新后仍在，不随报告或 JSON 导出。新建或导入设计会清除勾选。仅查阅其他实验时用「预览其他设计」。
 - 「导出清单」显示当前板范围、语言、视图和配液方式。实验操作版保留主方案、偏差及警告。按时间查看时，相同的培养基补液步骤可共用一张表，分装次数按每板列出。完整记录版保留各步计算与备选方案。「保存设计」单独下载全部板的可编辑 JSON。
@@ -169,13 +176,20 @@ Manufacturer examples were transcribed from the Dharmacon *DharmaFECT siRNA tran
 - 同一板上连续、同时间、同比例、孔位互不重叠的 alamarBlue 直接加液，可在一张表中对照。点击行可定位孔位，展开「查看原步骤与计算依据」可核对原记录。
 - 紧凑表仅用于沿用前一步体积、每孔一次可准确取液、无预留、无孵育时长、无特殊说明及警告的步骤。只合并显示，不合并实际配液。完整记录版 CSV 和设计 JSON 仍保留各步。打印时隐藏导航，保留警告。
 
+### 实验模板与时间安排
+
+- 「实验模板」将各板、步骤、参数和备注保存至当前浏览器。套用时可填写新名称、日期和起始时刻。确认后替换当前实验，清除原进度和合并设置。需要保留当前设计时先下载 JSON。清除站点数据会丢失模板，复用前请核对原液和备注。
+- 在「实验清单 → 设置起始时间」或项目名称中填写 0 h 对应的本地日期和时刻。点「按时间查看」可看各板日程。每个时间点指操作开始，alamarBlue 和活细胞染色可另填孵育时长以计算预计结束时刻。起始时刻留空则保留相对时间，自由文字不自动换算。
+- 跨板合并时，默认仍按各板原预留孔数之和计算。也可以按百分比预留，以每管实验孔数为基数分别向上取整。54 孔按 10% 预留得到 6 孔，实际为 11.11%。该结果替代原预留。
+- 导入、快捷计算和试剂库放在「更多」中。查看清单时还可在这里临时预览其他设计。
+
 ### 多板清单与跨板合并配液
 
 - 多板实验打开「实验清单」默认显示「全部孔板」，可以选板、点缩略图看明细或「按时间查看」。单板实验直接显示本板清单。「单板详情」始终按单板独立计算。
 - 在步骤的时间点栏填写 `0 h`、`48 h`、`30 min` 或 `Day 2`。自由文字和未填时间的步骤单独列在后面。步骤名称和孵育时长不参与时间排序。
 - 至少两块已选板存在兼容步骤时才显示「跨板合并配液」。支持细胞系、代次、培养基、原液、密度等一致的接种，以及同条件的活细胞染色和按终体积预配的 alamarBlue。时间点须一致，未填时间的首步接种可在确认同时操作后合并。直接向孔内追加的试剂仍按板列出。
 - 核对操作时间和原液，确认后才合并。每批预留默认相加，改填后以新数值为准。不同密度分别计算，合并表列出分配孔位，单板保留分装记录，避免重复配液。点「分开计算」即可恢复。刷新后，本机会核对并恢复匹配的合并设置、选板范围和预留孔数。更改选板范围或编辑实验后请重新确认。临时预览和设计 JSON 不保存合并设置。
-- 清单内的 HTML、CSV、复制和打印跟随当前视图及选板范围。「保存设计」保存所有板的原始步骤。顶部「导出」与「导出清单」共用同一设置。「预览其他设计」可临时查看本机设计 JSON，返回时保留原实验。
+- 清单内的 HTML、CSV、复制和打印跟随当前视图及选板范围。「保存设计」保存所有板的原始步骤。在清单中点「导出清单」。「更多 → 预览其他设计」可临时查看本机设计 JSON，返回时保留原实验。
 
 ### 孔位、孵育时长与染色组合
 
@@ -185,7 +199,7 @@ Manufacturer examples were transcribed from the Dharmacon *DharmaFECT siRNA tran
 
 ### 跨版本继续编辑
 
-需要继续编辑时，保存「保存设计」下载的 JSON，之后用「导入」打开，保留一份原文件。换设备时另行导出试剂库和个人预设。HTML、CSV 和 PDF 用于查阅。
+需要继续编辑时，保存「保存设计」下载的 JSON，之后用「更多 → 导入设计 / 预设」打开，保留一份原文件。换设备时另行导出试剂库和个人预设。HTML、CSV 和 PDF 用于查阅。
 
 网页可导入无版本号的旧设计和 `WellMix-Design` v2、v3、v4。只填密度未分组的孔或「已填密度」范围会使用 v4。兼容旧版的设计仍按 v2 或 v3 保存。Mac App 1.0.0 最高支持 v2，v3 和 v4 请用新版网页打开。网页与 App 独立保存。遇到未知版本或步骤时，网站会在替换草稿前停止导入。
 
