@@ -56,6 +56,9 @@ Plan a plate and build a run sheet for the wells you actually use. A workflow ca
 
 ## Reading the plate and run sheet
 
+- Select **Volume** or **Both** in Plate layout. **Both** puts the recorded density in cells/well above the expected liquid volume in µL. **Auto** shows the end of the initial seeding and medium steps, or the first available operation when these are absent. Choose a step to see the expected volume at that point. A dash marks an unknown value. The view uses planned volumes and excludes gel.
+- Bench mode and completion checkboxes check the shared tubes and previous steps that affect the same wells on the same plate. If something is unchecked, go back or confirm just this step. Previous tasks stay unchecked. Reviewing a completed task leaves it checked. Use **Undo completion** to change its status.
+
 - The blue tab identifies the active plate. Selected wells have a violet outline and a corner marker. Assignment colours stay as entered. **Zoom** enlarges a 48- or 96-well layout. **Fit** returns to the overview.
 - In **Timeline**, use the time and plate directory to jump between sections. Narrow screens have a drop-down instead. The highlight tracks your reading position. It does not mark a step complete.
 - For adjacent, nonoverlapping alamarBlue additions at the same time and percentage, a compact table shows the existing volume, addition per well, pipette, repetitions and total. Select a row to locate the wells. Original steps are available under **Step details and calculations**.
@@ -63,7 +66,7 @@ Plan a plate and build a run sheet for the wells you actually use. A workflow ca
 
 ## Previewing and sharing preparation across plates
 
-- **Run sheet** opens on **All plates** for multi-plate designs. Choose a subset, open a thumbnail for the full plate record or use **Timeline** for steps grouped by their start time. **Single plate** keeps independent quantities. A one-plate experiment opens directly on its own sheet.
+- **Run sheet** opens on **All plates** for multi-plate designs. Choose a subset, open a thumbnail for the full plate record or use **Timeline** for steps grouped by their start time. **Single plate** shows tube numbers and allocations for shared steps. Choose **See shared batches** for the recipes. Other steps keep their own quantities. A one-plate experiment opens directly on its own sheet.
 - Enter elapsed times such as `0 h`, `48 h`, `30 min` or `Day 2` in the step time field. Free text and blank times remain separate after timed steps. Step names and incubation durations do not set the schedule.
 - **Combine batches** appears only for compatible steps on at least two selected plates. Candidates include matching cell seeding steps (specified cell line, passage, medium, stock and densities), live cell stains and final-volume alamarBlue premixes. Times must match. Untimed first seeding steps can be reviewed together. Direct additions stay separate.
 - Confirm shared timing and stocks first. The default extra wells per batch sum the selected plates’ extras. An edited value replaces that sum once per batch. The sheet recalculates each density separately, lists each plate’s allocation and replaces the individual recipes. **Separate** restores them. The browser restores confirmed groups, selected plates and extras after reload if the design still matches. Changing the selection or editing the design resets sharing. Temporary previews and design JSON do not carry these settings.
@@ -115,6 +118,9 @@ Choose **Sample and medium** for the current plate. Record the cell line and pas
 Manufacturer examples were transcribed from the Dharmacon *DharmaFECT siRNA transfection protocol*, Table 1, and the Gelomics *LunaGel Bovine Bone Gelatin, High Stiffness* data sheet, SKU0009, revision 1, page 2. For instrument increments see [Sartorius Tacta manual, Table 2](https://www.sartorius.com/download/15526/man-tacta-llh6000-e-data.pdf#page=17). Review your own product instructions and validated lab settings before use.
 
 ## Save, transfer and share
+
+- **More → Manage data → Download backup** creates a local, unencrypted `WellMix-Backup-1` JSON covering the saved design, progress, shared batches, templates, presets, reagent library, recipes, quick tool drafts and preferences. The displayed date records a download request. Check the file in Downloads and store a private copy on another device.
+- **Restore backup** validates the file and asks before replacing all saved WellMix categories, including those empty in the backup. Close other WellMix tabs first. Use **Clear local data by category** for selective removal. Removing a design clears its progress and sharing. Removing a preset leaves values already copied into steps or drafts intact. Use **Save design** for an individual editable experiment.
 
 - **HTML** includes a color plate map, well paths, preparation tables and warnings. Open the file offline or print it to PDF. **CSV** is a sectioned record for spreadsheets. Incomplete steps are labeled. **JSON** restores the full editable design, all plate formats and entered values via **Import**.
 - To set defaults on this device, enter values in **Quick tools**, open **Personal presets → Save quick tool settings as presets**, review the fields and choose **Save in this browser**. Blank inputs preserve earlier defaults. Existing steps keep their values.
@@ -171,6 +177,9 @@ Manufacturer examples were transcribed from the Dharmacon *DharmaFECT siRNA tran
 
 ### 孔板和清单阅读
 
+- 在孔板布局切换「体积」或「密度 + 体积」。组合视图上行显示布局中记录的接种密度，下行显示该步结束后预计的液量（µL）。默认取开头连续接种、补液后的结果，没有这些步骤时显示第一项可选操作。下拉框可改看其他步骤。未知值显示「—」。体积按计划逐孔计算，凝胶单独记录。
+- 在实验台模式或清单中勾选完成时，系统检查相关合并管和同一块板上涉及相同孔位的前序操作。如有遗漏，可返回核对，或仅确认当前步骤。前序步骤保持原状态。查看已完成的操作不会重复勾选，可用「撤销完成」修改记录。
+
 - 蓝色标签标出当前板，选中孔位有紫色外圈和角标。实验分组沿用原来的颜色。48 孔和 96 孔布局可点「放大」查看大号孔位，点「还原」返回全板。
 - 「按时间查看」提供时间点和板号目录，窄屏改用下拉菜单。高亮表示当前阅读位置，不表示已完成操作。
 - 同一板上连续、同时间、同比例、孔位互不重叠的 alamarBlue 直接加液，可在一张表中对照。点击行可定位孔位，展开「查看原步骤与计算依据」可核对原记录。
@@ -185,7 +194,7 @@ Manufacturer examples were transcribed from the Dharmacon *DharmaFECT siRNA tran
 
 ### 多板清单与跨板合并配液
 
-- 多板实验打开「实验清单」默认显示「全部孔板」，可以选板、点缩略图看明细或「按时间查看」。单板实验直接显示本板清单。「单板详情」始终按单板独立计算。
+- 多板实验打开「实验清单」默认显示「全部孔板」，可以选板、点缩略图看明细或「按时间查看」。单板实验直接显示本板清单。「单板详情」中，已合并的步骤仅列管号、孔位与分装量，点「查看合并配液」返回完整配方。其余步骤仍按单板计算。
 - 在步骤的时间点栏填写 `0 h`、`48 h`、`30 min` 或 `Day 2`。自由文字和未填时间的步骤单独列在后面。步骤名称和孵育时长不参与时间排序。
 - 至少两块已选板存在兼容步骤时才显示「跨板合并配液」。支持细胞系、代次、培养基、原液、密度等一致的接种，以及同条件的活细胞染色和按终体积预配的 alamarBlue。时间点须一致，未填时间的首步接种可在确认同时操作后合并。直接向孔内追加的试剂仍按板列出。
 - 核对操作时间和原液，确认后才合并。每批预留默认相加，改填后以新数值为准。不同密度分别计算，合并表列出分配孔位，单板保留分装记录，避免重复配液。点「分开计算」即可恢复。刷新后，本机会核对并恢复匹配的合并设置、选板范围和预留孔数。更改选板范围或编辑实验后请重新确认。临时预览和设计 JSON 不保存合并设置。
@@ -196,6 +205,11 @@ Manufacturer examples were transcribed from the Dharmacon *DharmaFECT siRNA tran
 - 从未选中的孔开始拖动，矩形区域会加入选区。从已选孔开始拖动，矩形区域会移出选区。已填的实验条件保留。编排步骤中手选已填孔时也适用。手机在普通视图下拖选，放大视图下滑动可平移孔板。
 - 在 alamarBlue 的「孵育时长」填写小时或分钟。切换单位会换算数值。该项可留空，填写后会显示在清单及快捷计算结果里，不改变配液量或后续步骤的时间。
 - 在流程或快捷计算中打开「IF」，顶部可直接选择「抗体染色」「Phalloidin」或「联合染色」。荧光 Phalloidin 直接结合 F-actin，无需二抗。选 LunaGel 或 2D 后显示对应稀释比例，单染时可选另配 DAPI。成像通道与具体染料名称分开记录。若联合染色时 Phalloidin 和二抗使用同一通道，界面会提示信号重叠。相同实验孔、同一时间点可选联合模式。一抗、二抗、Phalloidin 和 DAPI 各自配制，DAPI 只计算一次。仅二抗对照孔只计入二抗和 DAPI 的体积。孔位或时间点不同时分别添加步骤。
+
+### 本机数据管理
+
+- 在「更多 → 数据管理」下载完整备份。明文 `WellMix-Backup-1` JSON 包含已保存的实验、完成记录、合并设置、模板、预设、试剂库、配方、快捷计算草稿和界面偏好。日期记录发起下载的时间，请核对下载文件并另存到安全位置。
+- 恢复前请关闭其他 WellMix 标签页。文件通过检查后需再次确认。恢复会替换本机全部 WellMix 数据，备份中为空的类别也会清空。只需移除部分记录时，展开「按类别清除本机数据」。清除当前实验会一并清除进度和合并设置，清除预设会保留已写入步骤或草稿的值。单独保存实验仍可用「保存设计」。
 
 ### 跨版本继续编辑
 
