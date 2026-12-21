@@ -41,6 +41,8 @@ Plan a plate and build a run sheet for the wells you actually use. A workflow ca
 
 - The first step opens the tool list automatically. On a populated plate, expand **Add steps** below the workflow or **Batch actions** above it. Extra wells stay visible. The transfer minimum and instrument controls are under **Pipetting settings**. Plate tabs summarize timing and task without changing plate names.
 - **Edit** opens the original plate and step. **Back to sheet** restores the view and row. Editing the design invalidates previously confirmed shared preparation. Check it again before exporting.
+- **Bench mode** shows one task at a time with a plate map and a task selector. Check off shared tubes separately before dispensing on each plate. The bench count includes those tubes. The regular sheet counts plate steps only. Completing a task enables local tracking. Reopen Bench mode to resume. A temporary preview keeps its own progress until you exit.
+- **Design check** appears on the sheet and before export when an entry needs review. Check missing inputs, time conflicts, volume warnings and potential repeated transfers. Select a step in the live sheet to edit it. A flagged repetition may be intentional.
 - **Track progress** is optional. Check completed steps in the current design. Counts follow the selected plates. Edited steps need review. Copies start unchecked. Checks stay in this browser across reloads, outside design files and reports. Starting a new design or importing one clears these checks. Use **Preview another design** for read-only review.
 - **Export sheet** shows the selected plates, language, view and current preparation mode. **Bench sheet** keeps primary transfers, deviations and warnings. In Timeline, matching additions to existing medium can share a display table, with repetitions per plate. The plates remain separate. **Full report** keeps individual calculations and alternatives. **Save design** downloads an editable JSON for every plate.
 - To stop autofill, select **My recipes → Personal presets → Remove local presets → Remove**. Existing steps and saved recipes stay in place. Matching quick tool values are cleared.
@@ -57,7 +59,7 @@ Plan a plate and build a run sheet for the wells you actually use. A workflow ca
 - **Run sheet** opens on **All plates** for multi-plate designs. Choose a subset, open a thumbnail for the full plate record or use **Timeline** for steps grouped by their start time. **Single plate** keeps independent quantities. A one-plate experiment opens directly on its own sheet.
 - Enter elapsed times such as `0 h`, `48 h`, `30 min` or `Day 2` in the step time field. Free text and blank times remain separate after timed steps. Step names and incubation durations do not set the schedule.
 - **Combine batches** appears only for compatible steps on at least two selected plates. Candidates include matching cell seeding steps (specified cell line, passage, medium, stock and densities), live cell stains and final-volume alamarBlue premixes. Times must match. Untimed first seeding steps can be reviewed together. Direct additions stay separate.
-- Confirm shared timing and stocks first. The default extra wells per batch sum the selected plates’ extras. An edited value replaces that sum once per batch. The sheet recalculates each density separately, lists each plate’s allocation and replaces the individual recipes. **Separate** restores them. A changed plate selection, design edit or reload resets the choice.
+- Confirm shared timing and stocks first. The default extra wells per batch sum the selected plates’ extras. An edited value replaces that sum once per batch. The sheet recalculates each density separately, lists each plate’s allocation and replaces the individual recipes. **Separate** restores them. The browser restores confirmed groups, selected plates and extras after reload if the design still matches. Changing the selection or editing the design resets sharing. Temporary previews and design JSON do not carry these settings.
 - Export HTML, CSV, copy or print from **Run sheet** for the current view. **Save design** keeps all original plates and steps. The main **Export** button opens the same menu as **Export sheet**. **Preview another design** opens a local design JSON without replacing or saving over the current experiment.
 
 ## Selection, timing and staining
@@ -154,6 +156,8 @@ Manufacturer examples were transcribed from the Dharmacon *DharmaFECT siRNA tran
 
 - 空流程自动展开步骤菜单。已有步骤时，从列表下方的「添加步骤」打开工具。额外预留孔数直接显示，移液下限和枪型放在「移液设置」里。板名下方会自动显示时间和检测项目。
 - 清单行的「编辑」打开原板和原步骤。「返回原清单」会定位到对应行。修改实验后请重新核对跨板合并设置。
+- 「实验台模式」每次显示一项操作，可查看孔位或跳转。跨板合并时先逐管勾选配液，再按板勾选分装。实验台统计管数和板内步骤，普通清单只统计板内步骤。标记完成会开启本机进度记录，重新进入可继续。临时预览的进度在退出预览时清除。
+- 清单和导出窗口在有问题时显示「设计检查」，汇总缺失输入、时间冲突、体积警告与疑似重复操作。点当前清单里的问题步骤可返回编辑。有意重复的操作可按原设计保留。
 - 开启「记录进度」可逐步勾选。修改已完成步骤后需重新核对，复制的板和步骤不带进度。进度保存在当前浏览器，刷新后仍在，不随报告或 JSON 导出。新建或导入设计会清除勾选。仅查阅其他实验时用「预览其他设计」。
 - 「导出清单」显示当前板范围、语言、视图和配液方式。实验操作版保留主方案、偏差及警告。按时间查看时，相同的培养基补液步骤可共用一张表，分装次数按每板列出。完整记录版保留各步计算与备选方案。「保存设计」单独下载全部板的可编辑 JSON。
 - 关闭个人预设请点「我的配方 → 个人预设 · 导入 / 管理 → 移除本机预设 → 移除」。快捷计算中仍与预设匹配的值会清除。已有实验步骤和已存配方保留。
@@ -170,7 +174,7 @@ Manufacturer examples were transcribed from the Dharmacon *DharmaFECT siRNA tran
 - 多板实验打开「实验清单」默认显示「全部孔板」，可以选板、点缩略图看明细或「按时间查看」。单板实验直接显示本板清单。「单板详情」始终按单板独立计算。
 - 在步骤的时间点栏填写 `0 h`、`48 h`、`30 min` 或 `Day 2`。自由文字和未填时间的步骤单独列在后面。步骤名称和孵育时长不参与时间排序。
 - 至少两块已选板存在兼容步骤时才显示「跨板合并配液」。支持细胞系、代次、培养基、原液、密度等一致的接种，以及同条件的活细胞染色和按终体积预配的 alamarBlue。时间点须一致，未填时间的首步接种可在确认同时操作后合并。直接向孔内追加的试剂仍按板列出。
-- 核对操作时间和原液，确认后才合并。每批预留默认相加，改填后以新数值为准。不同密度分别计算，合并表列出分配孔位，单板保留分装记录，避免重复配液。点「分开计算」即可恢复。改变选板范围、编辑实验或刷新会重置合并。
+- 核对操作时间和原液，确认后才合并。每批预留默认相加，改填后以新数值为准。不同密度分别计算，合并表列出分配孔位，单板保留分装记录，避免重复配液。点「分开计算」即可恢复。刷新后，本机会核对并恢复匹配的合并设置、选板范围和预留孔数。更改选板范围或编辑实验后请重新确认。临时预览和设计 JSON 不保存合并设置。
 - 清单内的 HTML、CSV、复制和打印跟随当前视图及选板范围。「保存设计」保存所有板的原始步骤。顶部「导出」与「导出清单」共用同一设置。「预览其他设计」可临时查看本机设计 JSON，返回时保留原实验。
 
 ### 孔位、孵育时长与染色组合
