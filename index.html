@@ -1159,6 +1159,59 @@ button:disabled svg{opacity:.68}
  #planner .bk-tools .wf-lang{display:flex;justify-content:flex-end;flex:1;gap:6px;font-size:14px}
  #planner .bk-tools .wf-lang select{font-size:14px;height:36px;min-height:36px;min-width:78px}
 }
+/* Keep the current plate and step distinct while reducing repeated decoration. */
+#wmMore{max-height:min(88dvh,calc(100dvh - 16px))}
+.p-board .p-scroll{background:#f7f9fe;border-color:#e4e9f6}
+.p-board .p-well:not([aria-pressed=true]){box-shadow:none}
+.wm-tabs:not(.wm-copying) .wm-tab[aria-pressed=false]:not(:hover){background:transparent;color:#31476b;border-color:transparent;box-shadow:none}
+.wm-tabs .wm-tab[aria-pressed=true]{font-weight:720;background:#294bab;border-color:#294bab}
+.wf-item:not(.active,.wm-marked):not(:hover){box-shadow:none;border-color:transparent;background:transparent}
+.wf-item.active{border-color:transparent;background:#f0edff;box-shadow:inset 4px 0 #6245aa}
+.wf-item:not(.active,.wm-marked) b{background:#ebf0fa;color:#42567b}
+.wm-advanced:not([open]){background:transparent;box-shadow:none;border-inline:0;border-radius:0}
+.bk-view .run-complete .run-action{color:#16624c}
+.bk-view .run-complete .run-action input{accent-color:#136349}
+.bk-view details.run-complete:not([open])>summary,.bk-view .run-complete .wf-over,.bk-view tr.run-complete:not(.ir-on) td:first-child{color:#425875;background:#f5f8fb;box-shadow:inset 3px 0 #398369}
+.bk-view .run-complete .run-edit{color:#465978}
+.wm-vol-pick{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;width:100%;font-size:14px;color:#3a4e70}
+.wm-vol-pick label{display:flex;flex:1;align-items:center;gap:8px;white-space:nowrap;min-width:min(100%,265px)}
+.wm-vol-pick select{appearance:auto;width:auto;min-width:0;flex:1;padding:7px 9px;font-size:14px;text-overflow:ellipsis;border:1px solid #8393b3;border-radius:8px;background:white;color:#253c69}
+.wm-vol-note{font-size:14px}
+.p-scroll:not(.p-zoom) .p-grid.wm-vol-grid{min-width:calc(30px + var(--cols)*54px)}
+.p-grid.wm-vol-grid,.p-grid.wm-vol-grid .p-well{touch-action:pan-x pan-y}
+.p-grid.wm-vol-grid .p-well.used{container-type:inline-size;gap:0}
+.p-scroll .p-grid.wm-vol-grid .p-well.used>span{display:none}
+.p-grid.wm-vol-grid .wm-values{display:grid;justify-items:center;line-height:1.15;letter-spacing:-.02em;font-variant-numeric:tabular-nums;font-size:min(17px,29cqw,calc(133cqw / var(--len)));font-weight:710}
+.p-grid.wm-vol-grid .wm-values>span+span{font-weight:540;font-size:.96em}
+.p-grid.wm-vol-grid .p-axis{position:sticky;left:0;z-index:1;background:#f7f9fe}
+.p-grid.wm-vol-grid .p-axis:hover{background:#e3ebff}
+.wm-denbar .wm-modes{max-width:100%;flex-wrap:wrap}
+.wm-denbar .wm-modes button{font-size:14px;padding-inline:10px}
+.wm-data{color:#273956;font-size:15px;line-height:1.5;overflow-wrap:anywhere}
+.wm-data small,.wm-data p{color:#455771}
+.wm-data p{margin:6px 0;font-size:15px}
+.wm-data summary{padding:10px 0;font-weight:650;cursor:pointer;color:#374f82}
+.wm-data details{border-top:1px solid #dfe5f2}
+.wm-data label{display:flex;align-items:center;gap:10px;padding:9px 0;cursor:pointer}
+.wm-data input[type=checkbox]{width:18px;height:18px;flex:none;accent-color:#334fae}
+.wm-data [role=alert],.wm-data [role=status]{color:#844205}
+.wm-data-buttons{display:flex;gap:9px;flex-wrap:wrap}
+.wm-data-buttons button{flex:1 1 auto;min-height:42px;white-space:normal}
+.wm-data #wmApply{background:#9b3840;color:white}
+#wmClear{margin:12px 0 0}
+dialog.wm-guard{padding:24px;max-width:min(470px,95vw);color:#1b2e4b;overflow-wrap:anywhere}
+dialog.wm-guard h2{font-size:1.16rem}
+dialog.wm-guard li{margin-block:6px;color:#7b4111}
+dialog.wm-guard ul{padding-left:22px}
+dialog.wm-guard .buttons{display:flex;gap:9px;flex-wrap:wrap}
+dialog.wm-guard .buttons button{white-space:normal}
+@media(max-width:560px){
+ .wm-denbar .wm-modes{display:grid;width:100%;grid-template-columns:1fr 1fr}
+ .wm-denbar .wm-modes button{padding-inline:4px;min-height:38px}
+ .wm-vol-pick select{font-size:16px}
+ .wm-vol-pick label{min-width:100%}
+}
+@media(forced-colors:active){.wm-denbar [aria-pressed=true],.wm-tabs .wm-tab[aria-pressed=true],.wf-item.active{outline:2px solid Highlight}}
 </style>
 </head>
 <body>
@@ -3352,7 +3405,7 @@ function drugMix(x,ref,previous,t,dial){
  return out
 }
 
-function runWorkflow(s,t,dial=false,stack=[]){
+function runWorkflow(s,t,dial=false,stack=[],capture=false){
  const items=pipeline(s),options=sources(s,t),history=new Map(),earlier=[],cross=new Map()
  const find=(x,i)=>{
    if(!x.d.source||!['ecm','seed'].includes(x.type))return null
@@ -3419,6 +3472,7 @@ function runWorkflow(s,t,dial=false,stack=[]){
    const after=[...new Set(all.map(w=>liquids.get(w)??null))]
    for(const w of all)history.set(w,i+1)
    const res={...base,...out,after}
+   if(capture)res.liquidByWell=new Map(liquids)
    earlier.push(res)
    return res
  })
@@ -3452,7 +3506,17 @@ function mappedSeed(s,x,ref,previous,t,dial){
  return {rows:[[note],...rows],html:'<p>'+esc(note)+'</p>'+parts.join(''),volume,summary,warnings}
 }
 
-return {titles, dhRef, lunaRef, typeName, stepName, makeStep, pipeline, reference, scopeFor, relink, normal, sources, branches, runWorkflow, moveStep};
+// Read only the liquid tracked by the workflow, never parse condition labels.
+function liquidFrames(s,t,id){
+ const frames=runWorkflow(structuredClone(s),t,false,[],true).filter(r=>!['note','legacy'].includes(r.x.type))
+ const end=frames.findIndex(r=>!['seed','media'].includes(r.x.type))
+ const base=end<0?frames.at(-1):frames[Math.max(0,end-1)]
+ const chosen=frames.find(r=>r.x.id===id)
+ const frame=chosen||base
+ return {frames,base,chosen,values:frame?.liquidByWell||new Map()}
+}
+
+return {titles, dhRef, lunaRef, typeName, stepName, makeStep, pipeline, reference, scopeFor, relink, normal, sources, branches, runWorkflow, moveStep, liquidFrames};
 })();
 
 // crossplate.mjs
@@ -4149,6 +4213,36 @@ function runStamp(p,r){
   r.ref.all.map(w=>[w,density[w],wells[w]?.conditionId,wells[w]?.name,wells[w]?.treatment,wells[w]?.timePoint]),
   r.parents.map(n=>{const a=p.list[n-1].x;return [a.id,a.when,a.d]})])
 }
+// A previous operation matters only for intersecting wells on this plate.
+function missingBefore(p,r,preparations,saved,prep){
+ if(!r||['note','legacy'].includes(r.x.type))return []
+ const needs=[],scope=new Set(r.ref.all)
+ for(const step of p.list.slice(0,r.i+1)){
+   if(['note','legacy'].includes(step.x.type)||!step.ref.all.some(w=>scope.has(w)))continue
+   const a=preparations.find(v=>v.firstTube===step.prep)
+   a?.tubes.forEach((tube,i)=>{
+     const n=a.firstTube+i
+     if(tube.members.some(m=>m.id===p.id&&m.wells.some(w=>scope.has(w)))&&prep?.['batch:'+n]!==a.token)needs.push('Tube '+n)
+   })
+   if(step.i<r.i&&(step.error||saved[p.id+':'+step.x.id]!==runStamp(p,step)))needs.push(p.name+' #'+(step.i+1)+' · '+step.title)
+ }
+ return [...new Set(needs)]
+}
+function checkBeforeMark(missing,t,confirm){
+ if(!missing.length)return confirm()
+ const el=document.createElement('dialog')
+ el.className='wm-guard'
+ el.setAttribute('aria-labelledby','wmGuardTitle')
+ el.innerHTML='<h2 id="wmGuardTitle">'+t('请核对前序操作','Check earlier tasks')+'</h2><p>'+t('以下操作还没有有效的完成记录。','These tasks have no current completion record.')+'</p><ul></ul><p>'+t('如果已在实验台完成，可以只勾选当前步骤。','If already performed, mark only this step.')+'</p><div class="buttons"><button class="secondary" autofocus>'+t('返回核对','Go back')+'</button><button class="primary">'+t('仍标记当前步完成','Mark this step anyway')+'</button></div>'
+ for(const msg of missing){
+   const li=document.createElement('li');li.textContent=msg;el.querySelector('ul').append(li)
+ }
+ document.body.append(el)
+ el.querySelector('.secondary').onclick=()=>el.close()
+ el.querySelector('.primary').onclick=()=>{el.close();confirm()}
+ el.onclose=()=>el.remove()
+ el.showModal()
+}
 function bindRun({slot,s,plates,preparations=[],state,t,go,store,notify}){
  const all=new Map(),byId=new Map()
  const checks=state.readChecks()||{}
@@ -4193,7 +4287,8 @@ function bindRun({slot,s,plates,preparations=[],state,t,go,store,notify}){
      const changed=!!saved[key]&&!checked
      if(checked)done++
      if(changed)review++
-     for(const {box,note} of item.nodes){
+     for(const {box,note,node} of item.nodes){
+       node.classList.toggle('run-complete',tracking.checked&&checked)
        box.hidden=!tracking.checked
        box.checked=checked
        note.hidden=!tracking.checked||!changed
@@ -4234,10 +4329,11 @@ function bindRun({slot,s,plates,preparations=[],state,t,go,store,notify}){
    const name=p.name+' #'+(r.i+1)+' '+r.title
    box.setAttribute('aria-label',t('完成 ','Complete ')+name)
    box.onchange=()=>{
-     if(box.checked&&!r.error)saved[key]=runStamp(p,r)
-     else delete saved[key]
-     persist()
-     update()
+     if(!box.checked||r.error){delete saved[key];persist();update();return}
+     box.checked=false
+     checkBeforeMark(missingBefore(p,r,preparations,saved,checks.prep),t,()=>{
+       saved[key]=runStamp(p,r);persist();update()
+     })
    }
    const note=document.createElement('small')
    note.className='run-changed'
@@ -4300,7 +4396,7 @@ function bindRun({slot,s,plates,preparations=[],state,t,go,store,notify}){
  }
 }
 
-return {runStamp, bindRun};
+return {runStamp, missingBefore, checkBeforeMark, bindRun};
 })();
 
 // bench.mjs
@@ -4308,7 +4404,7 @@ const wm_bench = (() => {
 const {extraCount} = wm_session;
 const {axes,shapes,sizeOf,ranges} = wm_layout;
 const {esc,vol} = wm_ui;
-const {runStamp} = wm_run;
+const {runStamp,missingBefore,checkBeforeMark} = wm_run;
 const {recipeLinks} = wm_library;
 const {resultsBlock,visibleDescription} = wm_record;
 const {typeName} = wm_work;
@@ -4421,18 +4517,19 @@ function benchCards(boards,preparations,schedule,minutes,t){
        (r.x.note?'<p class="wf-notes">'+esc(r.x.note)+'</p>':'')+resultsBlock(r,t)+
        '<details class="bm-notes"><summary>'+t('孔位与步骤详情','Well and step details')+'</summary>'+(r.pooled?info:'<div class="bm-narrow">'+info+'</div>')+'<div class="wf-desc">'+meta+'</div></details>'
    }
-   cards.push({id:p.id+':'+r.x.id,stamp:runStamp(p,r),error:r.error,warn:r.warnings.length,
+   cards.push({p,r,id:p.id+':'+r.x.id,stamp:runStamp(p,r),error:r.error,warn:r.warnings.length,
      where:p.name+' · '+(r.x.when||t('时间未填','No time entered'))+' · #'+(r.i+1),
      title:r.title+(r.title!==name?' · '+name:''),
      clock:r.clock,body:context})
  }
  return {cards,timed}
 }
-function openBench({slot,state,t,reportT,external,review,boards,preparations,schedule,minutes}){
+function openBench({slot,state,t,reportT,external,review,boards,preparations,dependencies=preparations,schedule,minutes}){
  const {cards,timed}=benchCards(boards,preparations,schedule,minutes,reportT)
  if(!cards.length)return
  const {checks,saved,commit}=state.benchProgress
  const prep=checks.prep||{}
+ const pendingFor=c=>c.prep?[]:missingBefore(c.p,c.r,dependencies,saved,prep)
  const tubes=cards.filter(c=>c.prep).length
  const done=c=>!c.error&&(c.prep?prep:saved)[c.id]===c.stamp
  let index=cards.findIndex(c=>c.id===checks.cursor)
@@ -4460,11 +4557,13 @@ function openBench({slot,state,t,reportT,external,review,boards,preparations,sch
    progress.value=count
    pick.innerHTML=cards.map((item,i)=>'<option value="'+i+'">'+esc((done(item)?'✓ ':item.warn||item.error?'⚠ ':'')+(i+1)+' · '+(item.prep?item.title+' · '+item.where:item.where+' · '+item.title))+'</option>').join('')
    pick.selectedIndex=index
-   const alerts=[c.prep?t('本步只配这一管。分装到各板时再逐板勾选。','Prepare this tube only. Mark dispensing separately on each plate.'):'',state.mode==='one'&&state.choices.size?t('单板独立计算。已合并配液时请返回多板视图。','Independent quantities. Use the multi-plate view for shared preparations.'):'',external?t('临时预览','Preview'):'',!timed&&boards.length>1?t('时间未填齐或顺序冲突，按板内步骤显示。','Missing or conflicting times. Following plate order.'):'',state.poolReset?t('合并已解除，请核对。','Sharing reset. Review before use.'):''].filter(Boolean)
+   const alerts=[c.prep?t('本步只配这一管。分装到各板时再逐板勾选。','Prepare this tube only. Mark dispensing separately on each plate.'):'',state.mode==='one'&&c.r?.pooled?t('仅按本板分装。配液请回到多板清单。','Dispense only. See the multi-plate sheet for preparation.'):'',external?t('临时预览','Preview'):'',!timed&&boards.length>1?t('时间未填齐或顺序冲突，按板内步骤显示。','Missing or conflicting times. Following plate order.'):'',state.poolReset?t('合并已解除，请核对。','Sharing reset. Review before use.'):''].filter(Boolean)
+   const missing=checked?[]:pendingFor(c)
+   if(missing.length)alerts.push(t('尚未勾选 · ','Not marked done · ')+missing.join(' / '))
    const changed=!!(c.prep?prep:saved)[c.id]&&!checked
    content.innerHTML='<div class="bm-label" aria-live="polite">'+esc(c.where)+(c.clock?' · '+esc(c.clock):'')+'</div><h2>'+esc(c.title)+'</h2>'+
-     (checked?'<b class="bm-ok">✓ '+t('已完成','Completed')+'</b>':changed?'<b class="bm-caution">'+t('设置有改动，请复核','Settings changed. Review this task.')+'</b>':'')+
-     alerts.map(a=>'<p class="bm-caution">'+a+'</p>').join('')+
+     (checked?'<b class="bm-ok">✓ '+t('已记录完成，请勿重复操作','Already marked done. Check before repeating.')+'</b>':changed?'<b class="bm-caution">'+t('设置有改动，请复核','Settings changed. Review this task.')+'</b>':'')+
+     alerts.map(a=>'<p class="bm-caution">'+esc(a)+'</p>').join('')+
      reviewList(review,t,false)+(boards[0].s.globalNotes?'<details class="bm-notes"><summary>'+t('实验备注','Experiment notes')+'</summary><p class="wf-notes">'+esc(boards[0].s.globalNotes)+'</p></details>':'')+c.body()
    q('[data-prev]').disabled=index===0
    q('[data-next]').disabled=index===cards.length-1
@@ -4480,14 +4579,14 @@ function openBench({slot,state,t,reportT,external,review,boards,preparations,sch
  mark.onclick=()=>{
    const c=cards[index],data=c.prep?prep:saved
    if(c.error)return
-   if(done(c))delete data[c.id]
-   else{
+   if(done(c)){delete data[c.id];show();persist(true);return}
+   checkBeforeMark(pendingFor(c),t,()=>{
      data[c.id]=c.stamp
      const next=cards.findIndex((a,i)=>i>index&&!done(a))
      if(next>=0)index=next
-   }
-   show()
-   persist(true)
+     show()
+     persist(true)
+   })
  }
  q('[data-quit]').onclick=()=>pane.close()
  pane.onclick=pane.onkeydown=e=>e.stopPropagation()
@@ -4746,7 +4845,8 @@ function batchReport(g,extra,firstTube,t,dial,boards,brief){
      const info=seed?[g.sample.cell,g.sample.passage,g.medium[1],d.stock+' cells/mL',vol(dose)+t(' 悬液/孔',' suspension/well')].join(' · '):label
      const positions=same?'<p>'+esc(map[0][3]+' · '+map[0][2]+t(' 孔/板',' wells/plate'))+'</p>':allocation
      const note=g.r.x.note?'<p class="wf-notes">'+esc(g.r.x.note)+'</p>':''
-     tubes.push({title:sub,body:'<p>'+esc(info)+'</p>'+note+'<strong>'+esc(quantity)+'</strong>'+positions+body})
+     const members=b.allocations.map((a,j)=>({id:g.items[j].p.id,wells:a.wells}))
+     tubes.push({members,title:sub,body:'<p>'+esc(info)+'</p>'+note+'<strong>'+esc(quantity)+'</strong>'+positions+body})
    }
    rows.push([heading],head,...map,...b.result.rows)
  }
@@ -4882,7 +4982,7 @@ function benchSheet(boards,view,shared,messages,t,dial,captions){
  }
  for(const a of shared){html+=a.html;rows.push([],...a.rows)}
  function block(p,items){
-   const list=items.filter(r=>!r.pooled)
+   const list=view==='one'?items:items.filter(r=>!r.pooled)
    if(!list.length)return
    const sample=linksFor(p.s,null,t).map(a=>a.slice(0,2))
    rows.push([],[p.label],...sample)
@@ -5105,13 +5205,13 @@ function mountBook({slot,s,t,reportT,langMenu,dial,dialog,notify,output,go,rende
    const one=state.mode==='one'
    const platesText=selected.map(p=>p.name).join(' / ')
    const shared=book.shared||0
-   const prep=shared?t('已合并配液 · '+shared+' 组','Shared preparation · '+shared):t('各板独立计算','Separate batches')
+   const prep=one&&book.dependencies?.length?t('合并步骤只列分装量','Allocations only for shared steps'):shared?t('已合并配液 · '+shared+' 组','Shared preparation · '+shared):t('各板独立计算','Separate batches')
    const lang=reportT('中文','English')
    const stepTitle=t('导出清单','Export sheet')
    dialog(stepTitle,`<div class="p-stack" id="wmOutput">
      <div class="out-scope"><strong>${words(state.mode,t)} · ${lang}</strong>
      <span>${esc(platesText)}</span><b>${prep}</b>
-     ${one&&state.choices.size?'<span class="bk-warn">'+t('合并配液仅用于多板视图。','Shared batches only appear in multi-plate views.')+'</span>':''}
+     ${one&&book.dependencies?.length?'<span class="bk-warn">'+t('完整配方见多板清单。','See the multi-plate sheet for shared recipes.')+'</span>':''}
      ${state.poolReset?'<span class="bk-warn">'+t('编辑后已解除合并，请核对。','Sharing reset after edits. Please review.')+'</span>':''}
      <button class="textBtn" data-out="back">${t('返回清单调整范围与配液','Change view or preparation in sheet')}</button></div>
      ${reviewList(review,t,false)}<label class="wf-field">${t('内容','Content')}<select id="outStyle">
@@ -5164,9 +5264,12 @@ function mountBook({slot,s,t,reportT,langMenu,dial,dialog,notify,output,go,rende
      if(state.prepFailed)state.writePrep(null)
    }
    const one=state.mode==='one'
-   selected=one?[currentPlate()]:plates.filter(p=>state.ids.has(p.id))
+   const scopePlates=plates.filter(p=>state.ids.has(p.id))
+   const combined=one&&state.choices.size&&state.ids.has(s.plateType)?compose(scopePlates,'all',state.choices,reportT,dial):null
+   selected=one?[combined?.boards.find(p=>p.id===s.plateType)||currentPlate()]:scopePlates
    groups=one?[]:compatible(selected)
    book=compose(selected,state.mode,state.choices,reportT,dial)
+   if(combined)book.dependencies=combined.preparations.filter(a=>selected[0].list.some(r=>r.prep===a.firstTube))
    review=reviewListFor(selected,one,reportT)
    const modes=many?['all','time','one']:['one','time']
    const scope=one?esc(currentPlate().label):selected.length+' / '+plates.length+t(' 块板',' plates')
@@ -5175,7 +5278,7 @@ function mountBook({slot,s,t,reportT,langMenu,dial,dialog,notify,output,go,rende
      return `<div class="bk-compatible"><div><strong>${esc(caption)}${on?t(' · 已合并',' · Shared'):''}</strong><small>${esc(g.items.map(i=>i.p.name).join(' / '))}</small></div>
      <div>${b('pool',on?t('调整预留','Edit extras'):t('跨板合并配液','Combine batches'),'pbtn wm-accent','data-i="'+i+'"')}${on?b('remove',t('分开计算','Separate'),'textBtn','data-i="'+i+'"'):''}</div></div>`
    }).join('')
-   const singleHint=one&&state.choices.size?t('单板详情显示独立配液，已确认的合并仅用于多板视图。','Single plate shows independent quantities. Shared batches apply in multi-plate views.'):''
+   const singleHint=one&&book.dependencies?.length?t('合并步骤只列本板分装量。','Shared steps show allocations only. ')+b('all',t('查看合并配液','See shared batches'),'textBtn'):''
    slot.innerHTML=`<style>${reportCSS}${bookCSS}${benchCSS}</style><div class="card wf-report">
      <div class="bk-tools">${external?`<div class="bk-head bk-ref"><b>${t('临时预览 · 当前实验保持不变','Preview · Your current design is unchanged')}</b>${b('exit',t('返回当前实验','Back to current design'))}</div>`:''}<div class="bk-head"><div class="bk-tabs" role="group" aria-label="${t('清单视图','Report view')}">${modes.map(k=>b(k,words(k,t),'','aria-pressed="'+(k===state.mode)+'"')).join('')}</div>${langMenu()}</div>
      <div class="bk-head bk-options"><div>${many&&!one?b('choose',t('选板','Select plates')+' · '+scope):external&&many?'<select id="bkPlate" aria-label="'+t('切换孔板','Switch plate')+'">'+plates.map((p,i)=>'<option value="'+i+'" '+(s.plateType===p.id?'selected':'')+'>'+esc(p.label)+'</option>').join('')+'</select>':'<b>'+scope+'</b>'}
@@ -5192,7 +5295,7 @@ function mountBook({slot,s,t,reportT,langMenu,dial,dialog,notify,output,go,rende
      </div>
      <div class="bk-view">${book.html}</div><div class="wf-end">${external?b('exit',t('← 返回当前实验','← Back to current design')):b('edit',t('← 继续编辑','← Edit steps'))}</div></div>`
    setReadingView(slot)
-   if(!external)bindRun({slot,s,plates:selected,preparations:book.preparations,state,t,go,store,notify})
+   if(!external)bindRun({slot,s,plates:book.boards||selected,preparations:book.dependencies||book.preparations,state,t,go,store,notify})
    state.exportMenu=exportMenu
    state.preview=showPreview
  }
@@ -5225,7 +5328,7 @@ function mountBook({slot,s,t,reportT,langMenu,dial,dialog,notify,output,go,rende
    const k=button.dataset.book,i=Number(button.dataset.i)
    if(['all','time','one'].includes(k)){state.reading=null;state.mode=k;draw();return}
    if(k==='exit'&&external)return render()
-   if(k==='bench')return openBench({slot,state,t,reportT,external,review,boards:book.boards||selected,preparations:book.preparations||[],schedule,minutes})
+   if(k==='bench')return openBench({slot,state,t,reportT,external,review,boards:book.boards||selected,preparations:book.preparations||[],dependencies:book.dependencies||book.preparations||[],schedule,minutes})
    if(k==='choose')return choose()
    if(k==='pool')return configure(groups[i],state,t,dial,dialog,draw)
    if(k==='remove'){state.choices.delete(groups[i].key);draw(true);return}
@@ -5881,12 +5984,176 @@ function mountWorkflow({slot,tabs,s,bookState={},marked,copied,library,stage,t,g
 return {mountWorkflow};
 })();
 
+// backup.mjs
+const wm_backup = (() => {
+const {extraCount} = wm_session;
+const {cleanDesign,today} = wm_layout;
+const {validateLibrary} = wm_library;
+const {esc,modes} = wm_ui;
+
+const prefix='ultimate-wm1-',format='WellMix-Backup-1'
+const keys=['planner','runChecks','sharedPrep','designTemplates','prefs','reagentLibrary','recipes','drafts','lang','mode','dial']
+const record=x=>!!x&&typeof x==='object'&&!Array.isArray(x)
+const string=x=>typeof x==='string'
+const strings=a=>Array.isArray(a)&&a.every(string)
+const valid=ok=>{if(!ok)throw Error('format')}
+const table=x=>record(x)&&Object.values(x).every(string)
+function validateInputs(mode,d){
+ valid(modes.includes(mode)&&record(d))
+ for(const [key,value] of Object.entries(d)){
+   if(key==='ref'&&value!=null){
+     valid(record(value)&&strings(value.wells)&&strings(value.control)&&Array.isArray(value.volumes)&&Array.isArray(value.groups)&&value.groups.every(v=>record(v)&&strings(v.wells)))
+   }else valid(value==null||['string','number','boolean'].includes(typeof value))
+ }
+}
+function safeTree(x,depth=0){
+ valid(depth<70)
+ if(x&&typeof x==='object')for(const [k,v] of Object.entries(x)){
+   valid(!['__proto__','constructor','prototype'].includes(k))
+   safeTree(v,depth+1)
+ }else if(typeof x==='number')valid(Number.isFinite(x))
+}
+// Never enumerate the origin. Several independent Pages apps may share it.
+function snapshot(db){
+ return Object.fromEntries(keys.map(k=>[k,db.getItem(prefix+k)]))
+}
+function makeBackup(raw,readPresets){
+ const data=Object.fromEntries(keys.map(k=>[k,raw[k]==null?null:JSON.parse(raw[k])]))
+ return validateBackup({format,createdAt:new Date().toISOString(),data},readPresets)
+}
+function validateBackup(file,readPresets){
+ valid(file?.format===format&&string(file.createdAt)&&Number.isFinite(Date.parse(file.createdAt)))
+ const d=file.data
+ valid(record(d)&&keys.every(k=>Object.hasOwn(d,k))&&Object.keys(d).length===keys.length)
+ safeTree(d)
+ if(d.planner!=null){valid(d.planner.format==='WellMix-Design');cleanDesign(structuredClone(d.planner))}
+ if(d.designTemplates!=null){
+   valid(Array.isArray(d.designTemplates))
+   for(const a of d.designTemplates){
+     valid(string(a.name)&&a.name.trim()&&a.design?.format==='WellMix-Design')
+     cleanDesign(structuredClone(a.design))
+   }
+ }
+ if(d.prefs!=null)d.prefs=readPresets(d.prefs)
+ if(d.reagentLibrary!=null)d.reagentLibrary=validateLibrary({format:'WellMix-Library-1',entries:d.reagentLibrary})
+ if(d.recipes!=null){
+   valid(Array.isArray(d.recipes))
+   for(const a of d.recipes){valid(string(a.name)&&a.mode!=='plan');validateInputs(a.mode,a.d)}
+ }
+ if(d.drafts!=null){valid(record(d.drafts));for(const [k,v] of Object.entries(d.drafts))validateInputs(k,v)}
+ valid(d.lang==null||[0,1].includes(d.lang))
+ valid(d.mode==null||modes.includes(d.mode))
+ valid(d.dial==null||typeof d.dial==='boolean')
+ const c=d.runChecks,a=d.sharedPrep
+ if(c!=null)valid(record(c)&&(c.on==null||typeof c.on==='boolean')&&(c.cursor==null||string(c.cursor))&&(c.steps==null||table(c.steps))&&(c.prep==null||table(c.prep)))
+ if(a!=null)valid(record(a)&&(a.reset===true&&!a.pairs||string(a.scope)&&strings(a.ids)&&Array.isArray(a.pairs)&&a.pairs.every(pair=>Array.isArray(pair)&&pair.length===2&&string(pair[0])&&extraCount(1,pair[1])>=0)))
+ return {format,createdAt:file.createdAt,data:d}
+}
+function replaceData(db,previous,changes){
+ const before=snapshot(db)
+ valid(keys.every(k=>before[k]===previous[k]))
+ const changed=keys.filter(k=>Object.hasOwn(changes,k))
+ const after=Object.fromEntries(changed.map(k=>[k,changes[k]==null?null:JSON.stringify(changes[k])]))
+ const apply=values=>{
+   for(const k of changed)if(values[k]==null)db.removeItem(prefix+k)
+   for(const k of changed.filter(k=>values[k]!=null).sort((a,b)=>(values[a].length-(before[a]?.length||0))-(values[b].length-(before[b]?.length||0))))db.setItem(prefix+k,values[k])
+ }
+ try{apply(after)}catch(e){
+   try{
+     for(const k of changed)if(before[k]!==db.getItem(prefix+k))db.removeItem(prefix+k)
+     apply(before)
+   }catch{throw Error('rollback')}
+   throw e
+ }
+}
+function manageData({t,dialog,download,readPresets}){
+ const sections=[
+  [['planner','runChecks','sharedPrep'],t('当前实验（含进度和合并设置）','Design, progress and shared batches')],
+  [['runChecks'],t('完成记录与实验台位置','Progress and bench position')],
+  [['sharedPrep'],t('合并配液设置','Batch sharing')],
+  [['designTemplates'],t('实验模板','Templates')],
+  [['prefs'],t('个人预设','Personal presets')],
+  [['reagentLibrary'],t('试剂库','Reagent library')],
+  [['recipes'],t('已存配方','Saved recipes')],
+  [['drafts'],t('快捷计算草稿','Quick tool drafts')],
+  [['lang','mode','dial'],t('界面偏好','Display preferences')]
+ ]
+ const date=x=>new Date(x).toLocaleString(t('zh-CN','en-CA'))
+ const stamp=prefix+'lastBackup'
+ const last=()=>{try{const x=localStorage.getItem(stamp);return x?date(x):t('暂无记录','None recorded')}catch{return '—'}}
+ const heading=t('数据管理','Manage data')
+ dialog(heading,`<div class="p-stack wm-data">
+  <div><strong>${t('本机完整备份','Full local backup')}</strong><p>${t('含当前实验、完成记录、合并设置、模板、预设、试剂库、配方、草稿和偏好。明文 JSON 仅下载到本机，请妥善保存。','Includes your design, progress, shared batches, templates, presets, library, recipes, drafts and preferences. Keep the local plain-text JSON private.')}</p>
+  <small>${t('上次发起备份','Last backup requested')} · <span id="wmLast">${esc(last())}</span></small></div>
+  <div class="wm-data-buttons"><button class="primary" id="wmBackup">${t('下载完整备份','Download backup')}</button><button class="secondary" id="wmRestore">${t('从备份恢复','Restore backup')}</button></div>
+  <input hidden id="wmRead" type="file" accept="application/json,.json">
+  <details><summary>${t('按类别清除本机数据','Clear local data by category')}</summary>
+  <p>${t('只清除选中类别。已写入其他记录的值和已下载的文件会保留。','Only selected categories are cleared. Values copied into other records and downloaded files remain.')}</p>
+  ${sections.map(([,name],i)=>`<label><input type="checkbox" value="${i}">${name}</label>`).join('')}
+  <button class="secondary" id="wmClear" disabled>${t('核对清除范围','Review selection')}</button></details>
+  <div role="status" aria-live="polite"></div></div>`)
+ const root=document.querySelector('#modal .wm-data'),q=key=>root.querySelector(key)
+ const status=msg=>q('[role=status]').textContent=msg
+ const reportError=()=>status(t('本机数据无法完整读取，请检查存储权限或数据格式。未更改记录。','Cannot read all local data. Check storage access or format. No changes made.'))
+ const confirm=(raw,patch,summary,restore)=>{
+   const action=restore?t('确认替换并恢复','Replace and restore'):t('确认清除','Confirm deletion')
+   dialog(restore?t('恢复完整备份？','Restore full backup?'):t('清除所选数据？','Clear selected data?'),`<div class="p-stack wm-data">
+    <strong>${esc(summary)}</strong>
+    <p>${restore?t('这会替换本机所有实验和设置。备份中为空的类别也会清空。','All local WellMix data will be replaced, including categories empty in the backup.'):t('清除后需从备份恢复。','A backup will be needed to recover cleared data.')}</p>
+    <p>${t('请先关闭其他 WellMix 标签页。确认后本页将重新载入。','Close other WellMix tabs first. This page will reload after confirmation.')}</p>
+    <div class="wm-data-buttons"><button class="secondary" id="wmBack" autofocus>${t('取消','Cancel')}</button><button class="primary" id="wmApply">${action}</button></div><div role="alert"></div></div>`)
+   document.getElementById('wmBack').onclick=()=>manageData({t,dialog,download,readPresets})
+   document.getElementById('wmApply').onclick=()=>{
+     try{replaceData(localStorage,raw,patch);location.reload()}
+     catch(e){document.querySelector('#modal [role=alert]').textContent=e.message==='rollback'?t('写入中断，请保留备份并核对数据。','Write interrupted. Keep your backup and check stored data.'):t('存储空间不足或本机数据已变化，操作未完成。请重新核对。','Not enough storage or local data changed. Review and try again.')}
+   }
+ }
+ q('#wmBackup').onclick=()=>{
+   try{
+     const file=makeBackup(snapshot(localStorage),readPresets)
+     download(new Blob([JSON.stringify(file)],{type:'application/json'}),'WellMix-backup-'+today()+'.json')
+     status(t('已发起下载，请在下载文件夹核对。','Download requested. Check your downloads folder.'))
+     try{localStorage.setItem(stamp,file.createdAt);q('#wmLast').textContent=date(file.createdAt)}catch{}
+   }catch{reportError()}
+ }
+ const read=q('#wmRead')
+ q('#wmRestore').onclick=()=>read.click()
+ read.onchange=async()=>{
+   const file=read.files[0];read.value=''
+   if(!file)return
+   try{
+     const raw=snapshot(localStorage)
+     valid(file.size<=32*1024*1024)
+     const backup=validateBackup(JSON.parse(await file.text()),readPresets)
+     if(!root.isConnected||!root.closest('dialog')?.open)return
+     const d=backup.data
+     const summary=[date(backup.createdAt),d.planner?.projectName||t('未命名或无当前实验','Untitled or no design'),t('模板 ','Templates ')+(d.designTemplates?.length||0),t('试剂 ','Reagents ')+(d.reagentLibrary?.length||0),t('配方 ','Recipes ')+(d.recipes?.length||0)].join(' · ')
+     confirm(raw,d,summary,true)
+   }catch{status(t('无法恢复。请选择完整的 WellMix 备份 JSON（不超过 32 MB），本机数据未改动。','Choose a complete WellMix backup JSON up to 32 MB. Local data was not changed.'))}
+ }
+ const boxes=[...root.querySelectorAll('[type=checkbox]')],clear=q('#wmClear')
+ root.onchange=()=>{
+   for(const n of [1,2]){boxes[n].disabled=boxes[0].checked;if(boxes[0].checked)boxes[n].checked=false}
+   clear.disabled=!boxes.some(b=>b.checked)
+ }
+ clear.onclick=()=>{
+   const chosen=sections.filter((_,i)=>boxes[i].checked)
+   if(!chosen.length)return
+   const patch=Object.fromEntries(chosen.flatMap(([ks])=>ks.map(k=>[k,null])))
+   try{confirm(snapshot(localStorage),patch,chosen.map(a=>a[1]).join(' · '),false)}catch{reportError()}
+ }
+}
+
+return {snapshot, makeBackup, validateBackup, replaceData, manageData};
+})();
+
 // plan.mjs
 const wm_plan = (() => {
+const {manageData} = wm_backup;
 const {templates,clockAt} = wm_session;
 const {makeLibrary,recipePicker,recipeLinks,sampleOf,bindRecipe} = wm_library;
 const {plateArt} = wm_art;
-const {pipeline,makeStep,typeName} = wm_work;
+const {pipeline,makeStep,typeName,liquidFrames} = wm_work;
 const {flowCSV,documentHTML} = wm_record;
 const {mountWorkflow} = wm_builder;
 const {number} = wm_math;
@@ -5971,7 +6238,7 @@ function mountPlateRail(tabs){
  return ()=>observer.disconnect()
 }
 
-function makePlanner({root,t,title,dialog,notify,get,set,send,back,importPresets}){
+function makePlanner({root,t,title,dialog,notify,get,set,send,back,importPresets,readPresets}){
  let s=fresh(),undo=[],redo=[],drag=null,zoom=false,warning=false,open=false
  let protectCache=false
  try{const cached=get('planner',null);if(cached)s=cleanDesign(cached)}catch{warning=protectCache=true}
@@ -6014,7 +6281,7 @@ function makePlanner({root,t,title,dialog,notify,get,set,send,back,importPresets
  }
  const num=()=>sizeOf(s.plateType)
  const rowCol=()=>shapes[num()]
- let showDensity=false
+ let showDensity=false,volumeMode='',frameId=''
  const tagFor=(id)=>plateTitle(s,id)+' · '+sizeOf(id)+t(' 孔','-well')
  function brief(id){
    const base=sizeOf(id)+t(' 孔','-well')+' · '+usedWells(s,id).length+t(' 已用',' used')
@@ -6067,7 +6334,7 @@ function makePlanner({root,t,title,dialog,notify,get,set,send,back,importPresets
    const preset=values.length===1?values[0][0]??'':''
    const save=value=>{
      modal.close()
-     change(()=>{setDensity(s,wells,value);s.selectedWells=[];showDensity=densityWells(s).length>0})
+     change(()=>{setDensity(s,wells,value);s.selectedWells=[];volumeMode='';showDensity=densityWells(s).length>0})
    }
    form(t('接种密度','Seeding density'),`<b>${esc(tagFor(s.plateType))} · ${ranges(wells)}</b>
    ${input('density',t('每孔细胞数','Cells per well')+' · cells/well',String(preset))}
@@ -6088,13 +6355,21 @@ function makePlanner({root,t,title,dialog,notify,get,set,send,back,importPresets
    levels.forEach((v,i)=>colors.set(v,scale[levels.length===1?2:Math.round(i*6/(levels.length-1))]))
    return colors
  }
- function densityStrip(colors){
+ function volumeControls(view){
+   if(!view)return ''
+   if(!view.base)return '<span class="wm-vol-note">'+t('暂无体积记录，请先编排步骤。','Add a workflow step to see volumes.')+'</span>'
+   const opt=r=>'#'+(r.i+1)+' · '+r.title+(r.error?t('（待核对）',' (review)'):'')
+   return `<div class="wm-vol-pick"><label>${t('步骤结束后','Volume after')}<select id="wmAfter">${option('',t('自动 · ','Auto · ')+opt(view.base))}${view.frames.map(r=>option(r.x.id,opt(r))).join('')}</select></label>
+    <span>${volumeMode==='showCombined'?t('上行 cells/well · 下行 µL','Top cells/well · Bottom µL'):'µL'}${usedWells(s).some(w=>view.values.get(w)==null)?t(' · — 未知',' · — unknown'):''}</span></div>`
+ }
+ function densityStrip(colors,view){
    const missingGroup=ungroupedWells(s)
    const count=densityWells(s).length
    return `<div class="wm-denbar">
-   <div class="wm-modes">${cmd('showGroups',t('条件','Groups')+' · '+groupWells(s).length,'',`aria-pressed="${!showDensity}"`)}${cmd('showDensity',t('密度','Density')+' · '+count,'',`aria-pressed="${showDensity}"`)}</div>
+   <div class="wm-modes">${cmd('showGroups',t('条件','Groups')+' · '+groupWells(s).length,'',`aria-pressed="${!showDensity&&!volumeMode}"`)}${cmd('showDensity',t('密度','Density')+' · '+count,'',`aria-pressed="${showDensity}"`)}${cmd('showVolume',t('体积','Volume'),'',`aria-pressed="${volumeMode==='showVolume'}"`)}${cmd('showCombined',t('密度 + 体积','Both'),'',`aria-pressed="${volumeMode==='showCombined'}"`)}</div>
+   ${volumeControls(view)}
    ${showDensity?'<span>cells/well</span>'+densityGroups(s).map(([v,ws],i)=>cmd('densitySelect',`<i style="background:${colors.get(v)}"></i>${v??t('未填','Missing')} <em>× ${ws.length}</em>`,'wm-badge',`data-i="${i}" title="${ranges(ws)}"`)).join(''):''}
-   ${!showDensity&&missingGroup.length?cmd('ungrouped',t('仅密度 · 未分组','Density only · ungrouped')+' × '+missingGroup.length,'wm-badge wm-unassigned',`title="${ranges(missingGroup)}"`):''}
+   ${!showDensity&&!volumeMode&&missingGroup.length?cmd('ungrouped',t('仅密度 · 未分组','Density only · ungrouped')+' × '+missingGroup.length,'wm-badge wm-unassigned',`title="${ranges(missingGroup)}"`):''}
    </div>`
  }
  function clearDialog(entire=false){
@@ -6111,12 +6386,15 @@ function makePlanner({root,t,title,dialog,notify,get,set,send,back,importPresets
      const field=e.target.closest('[data-pp]')?.dataset.pp
      if(!field)return
      modal.close()
-     change(()=>{clearWells(s,wells,field);s.selectedWells=[];showDensity=field==='condition'&&densityWells(s).length>0})
+     change(()=>{clearWells(s,wells,field);s.selectedWells=[];volumeMode='';showDensity=field==='condition'&&densityWells(s).length>0})
    }
  }
+ function densityText(v){
+   return v==null?'–':v&&v%1000000===0?v/1000000+'M':v&&v>=1000&&v%100===0?v/1000+'k':String(v)
+ }
  function densityCell(v){
-   const short=v===undefined?'–':v&&v%1000000===0?v/1000000+'M':v&&v>=1000&&v%100===0?v/1000+'k':String(v)
-   return `<strong class="wm-cell" style="--digits:${short.length}">${short}</strong>`
+   const short=densityText(v)
+   return `<strong class="wm-cell"  style="--digits:${short.length}">${short}</strong>`
  }
 
  const activeTag=()=>s.conditions.indexOf(active(s))+1
@@ -6169,17 +6447,28 @@ function makePlanner({root,t,title,dialog,notify,get,set,send,back,importPresets
  function render(){
    detachRail?.()
    if(s.plateType!==markPlate||stage!==1)marked.clear()
+   const markPlateChanged=markPlate!==s.plateType
    markPlate=s.plateType
    open=true;drag=null
    const n=num(), [r,c]=rowCol(),cnt=count(),colors=densityColors()
+   if(markPlateChanged)frameId=''
+   const view=stage===0&&volumeMode?liquidFrames(s,t,frameId):null
+   if(view&&!view.chosen)frameId=''
+   const levels=view?[...new Set(view.values.values())].filter(Number.isFinite).sort((a,b)=>a-b):[]
+   const violet=['#eeeaff','#d9d0fa','#c1b1f4','#a390db','#8370bd','#644e9c']
+   const tones=new Map(levels.map((v,i)=>[v,violet[levels.length<2?1:Math.round(i*5/(levels.length-1))]]))
    const axis=(value,text)=>cmd('axis',text,'p-axis',`data-ax="${value}" aria-label="${value==='*'?t('全选','Select all'):t('选择','Select ')+text}"`)
    const grid=axes(n).map(a=>axis(a,a)+Array.from({length:c},(_,i)=>{
      const pos=a+(i+1),g=current(s)[pos],j=g?s.conditions.findIndex(x=>x.id===g.conditionId)+1:''
-     const den=densityMap(s)[pos],used=!!g||den!=null
-     const txt=pos+' · '+(g?label(g):used?t('未分组','Ungrouped'):t('空孔','Empty'))+(den!=null?' · '+den+' cells/well':'')
-     const color=showDensity?colors.get(den??null):g?.color||'#e2eff2'
-     const content=used&&showDensity?densityCell(den):!g&&used?'<strong class="wm-loose">◇</strong>':g&&s.showLabels?`<b>${esc(g.name||'–')}</b><small>${esc(g.timePoint)}</small><i>${j}</i>`:''
-     return `<button type="button" data-pos="${pos}" class="p-well ${used?'used':''} ${!g&&used&&!showDensity?'wm-unassigned':''}" aria-label="${esc(txt)}" title="${esc(txt)}" style="${used?'--pc:'+color+';--fg:'+ink(color):''}"><span>${pos}</span>${content}</button>`
+     const amount=view?.values.get(pos),dual=volumeMode==='showCombined'
+     const den=densityMap(s)[pos],used=!!g||den!=null||amount!=null
+     const showAmount=amount==null?'—':fmt(amount)
+     const two=dual?densityText(den).replace('k','K'):''
+     const values=`<strong class="wm-values" style="--len:${Math.max(two.length,showAmount.length)}">${two?'<span>'+two+'</span>':''}<span>${showAmount}</span></strong>`
+     const txt=pos+' · '+(g?label(g):used?t('未分组','Ungrouped'):t('空孔','Empty'))+(den!=null?' · '+den+' cells/well':'')+(view&&used?' · '+(amount==null?t('体积未知','Volume unknown'):showAmount+' µL'):'')
+     const color=view&&!dual?tones.get(amount)||'#EEF1F8':showDensity||view?colors.get(den??null)||'#EEF1F8':g?.color||'#e2eff2'
+     const content=view?(used?values:''):used&&showDensity?densityCell(den):!g&&used?'<strong class="wm-loose">◇</strong>':g&&s.showLabels?`<b>${esc(g.name||'–')}</b><small>${esc(g.timePoint)}</small><i>${j}</i>`:''
+     return `<button type="button" data-pos="${pos}" class="p-well ${used?'used':''} ${!g&&used&&!showDensity&&!view?'wm-unassigned':''}" aria-label="${esc(txt)}" title="${esc(txt)}" style="${used?'--pc:'+color+';--fg:'+ink(color):''}"><span>${pos}</span>${content}</button>`
    }).join('')).join('')
    root.innerHTML=`<div class="p-top card">
     <div class="p-types" ${plateKeys(s).length>1?'hidden':''}>${Object.keys(shapes).map(k=>cmd('size',k,'',`data-n="${k}" aria-label="${k+t(' 孔板','-well')}" aria-pressed="${n===k}"`)).join('')}</div>
@@ -6190,6 +6479,7 @@ function makePlanner({root,t,title,dialog,notify,get,set,send,back,importPresets
     ${cmd('templates',t('实验模板','Templates'),'pbtn template-open')}
     <button type="button" class="pbtn wm-more-btn" popovertarget="wmMore">${t('更多','More')}${icon('chevron',14)}</button>
     <div id="wmMore" popover>
+     ${cmd('data',t('数据管理','Manage data'),'')}
      ${cmd('import',t('导入设计 / 预设','Import design / presets'),'')}
      ${stage===2?cmd('preview',t('预览其他设计','Preview another design'),''):''}
      <button type="button" class="wf-quick" data-action="mode" data-mode="seed">${t('快捷计算','Quick tools')}</button>
@@ -6209,8 +6499,8 @@ function makePlanner({root,t,title,dialog,notify,get,set,send,back,importPresets
     ${n>=48||zoom?cmd('zoom',zoom?t('还原','Fit'):t('放大','Zoom'),'textBtn ir-zoom','aria-pressed="'+zoom+'" aria-controls="pGrid"'):''}
     ${cmd('view',icon('parameters',18)+t('显示','View'),'link')}</div>
     <div class="p-row p-legend">${s.conditions.map((g,i)=>cmd('pick',`<span style="background:${g.color};color:${ink(g.color)}">${i+1}</span><b>${esc(g.name||'–')}</b> <em>${groupWells(s,g.id).length}</em>`,'p-chip',`data-i="${i}" aria-pressed="${s.activeConditionId===g.id}" title="${esc(label(g))}"`)).join('')}${cmd('add',icon('plus',17)+t('条件','Group'),'pbtn p-dash')}</div>
-    ${densityStrip(colors)}
-    <div class="p-scroll ${zoom?'p-zoom':''}"><div id="pGrid" class="p-grid ${showDensity?'wm-den-grid':''} ${s.compact?'p-compact':''}" data-size="${n}" style="--cols:${c}" role="group" aria-label="${t('选择孔位','Select wells')}">${axis('*','⊞')}${Array.from({length:c},(_,i)=>axis(i+1,i+1)).join('')}${grid}</div></div>
+    ${densityStrip(colors,view)}
+    <div class="p-scroll ${zoom?'p-zoom':''}"><div id="pGrid" class="p-grid ${view?'wm-vol-grid':''} ${showDensity?'wm-den-grid':''} ${s.compact?'p-compact':''}" data-size="${n}" style="--cols:${c}" role="group" aria-label="${t('选择孔位','Select wells')}">${axis('*','⊞')}${Array.from({length:c},(_,i)=>axis(i+1,i+1)).join('')}${grid}</div></div>
     <div class="p-row p-selection"><b id="pCount"></b><span id="pRanges"></span>${cmd('deselect',t('取消选择','Deselect'),'textBtn')}</div>
     <div class="p-row p-fill">${cmd('fill',icon('check',18)+t('填入条件','Set group'),'primary','id="pApply"')}${cmd('density',t('接种密度','Set density'),'pbtn wm-accent','id="wmDen"')}${cmd('clear',t('清除…','Clear…'),'pbtn','id="pClear"')}${cmd('repeat',t('批量填充','Batch fill'),'pbtn')}</div>
     <p class="p-muted p-tips">${t('选孔后可分别填条件和密度，先填哪项都可以。从已选孔拖动可取消选择。','Set groups and densities separately in either order. Drag from a selected well to deselect a region.')}</p>
@@ -6238,11 +6528,16 @@ function makePlanner({root,t,title,dialog,notify,get,set,send,back,importPresets
    $('pGrid').addEventListener('pointerup',pointerEnd)
    $('pGrid').addEventListener('pointercancel',cancelDrag)
    $('pGrid').addEventListener('lostpointercapture',cancelDrag)
+   if($('wmAfter')){
+     const select=$('wmAfter')
+     select.value=frameId
+     select.onchange=()=>{frameId=select.value;const x=$('pGrid').parentElement.scrollLeft;render();$('pGrid').parentElement.scrollLeft=x;$('wmAfter')?.focus({preventScroll:true})}
+   }
    const more=$('wmMore')
    more.onbeforetoggle=e=>{
      if(e.newState!=='open')return
      const pos=root.querySelector('.wm-more-btn').getBoundingClientRect()
-     more.style.top=Math.max(6,Math.min(innerHeight-220,pos.bottom+6))+'px'
+     more.style.top=Math.max(6,Math.min(innerHeight-290,pos.bottom+6))+'px'
      more.style.right=Math.max(8,innerWidth-pos.right)+'px'
    }
    more.onclick=()=>more.hidePopover()
@@ -6265,7 +6560,7 @@ function makePlanner({root,t,title,dialog,notify,get,set,send,back,importPresets
  }
  function pointerStart(e){
    const p=e.target.closest('[data-pos]')?.dataset.pos
-   if(!p||drag||e.button!==0||!e.isPrimary||zoom&&e.pointerType==='touch')return
+   if(!p||drag||e.button!==0||!e.isPrimary||(zoom||volumeMode)&&e.pointerType==='touch')return
    e.preventDefault()
    drag={p,old:chosen().slice(),id:e.pointerId,end:p}
    $('pGrid').setPointerCapture(e.pointerId)
@@ -6347,7 +6642,7 @@ function makePlanner({root,t,title,dialog,notify,get,set,send,back,importPresets
        if(current(s)[w]?.conditionId!==c.id)delete trial(s).seed[w]
        current(s)[w]=well(c)
      }
-     s.selectedWells=[];showDensity=false
+     s.selectedWells=[];volumeMode='';showDensity=false
    })
    if(different.length)ask(t('更改条件？','Change groups?'),ranges(different.map(([w])=>w))+t(' 将重新分组，原有接种密度保留。请复核固定孔。',' will be reassigned. Densities stay unchanged. Review fixed wells.'),t('确认更新','Update'),run)
    else run()
@@ -6397,7 +6692,7 @@ function makePlanner({root,t,title,dialog,notify,get,set,send,back,importPresets
      if(Object.keys(next).some(k=>s[k]!==next[k]))change(()=>Object.assign(s,next))
      modal.close()
    })
-   $('pNew').onclick=()=>ask(t('开始新实验？','Start over?'),t('这会替换所有板和配液记录，并清除本机完成勾选。可先保存设计 JSON，文件不含进度。','Replaces all plates and clears local completion checks. Save the design first. JSON excludes progress.'),t('开始新实验','Start new'),()=>{stage=0;showDensity=false;forgetRun();change(()=>{s=fresh()})})
+   $('pNew').onclick=()=>ask(t('开始新实验？','Start over?'),t('这会替换所有板和配液记录，并清除本机完成勾选。可先保存设计 JSON，文件不含进度。','Replaces all plates and clears local completion checks. Save the design first. JSON excludes progress.'),t('开始新实验','Start new'),()=>{stage=0;volumeMode='';showDensity=false;forgetRun();change(()=>{s=fresh()})})
  }
  const saveCSV=(name,rows)=>download(new Blob(['\uFEFF',asCSV(rows)],{type:'text/csv;charset=utf-8'}),'WellMix-'+name+'-'+(name.startsWith('All-')?'project':s.plateType)+'-'+today()+'.csv')
  function exportsDialog(){
@@ -6447,7 +6742,7 @@ function makePlanner({root,t,title,dialog,notify,get,set,send,back,importPresets
      if(raw.format==='WellMix-Library-1')return notify(t('请在「试剂库 → 导入试剂库」载入此文件。','Use Reagent library → Import library for this file.'))
      const design=cleanDesign(raw)
      ask(t('载入实验设计？','Load design?'),(design.projectName||file.name)+' · '+plateKeys(design).length+t(' 块板。将替换当前实验并清除本机完成勾选。仅设计可撤销。',' plate(s). Replaces the current design and clears completion checks. Only the design can be undone.'),t('载入','Load'),()=>{
-       stage=0;showDensity=false;forgetRun();change(()=>{s=design})
+       stage=0;volumeMode='';showDensity=false;forgetRun();change(()=>{s=design})
      })
    }catch(e){
      const more=e.message==='newer-design'||e.message==='unknown-step'
@@ -6457,7 +6752,7 @@ function makePlanner({root,t,title,dialog,notify,get,set,send,back,importPresets
  root.addEventListener('click',e=>{
    const b=e.target.closest('button');if(!b)return
    const {pp,i,n,pos,ax,positions}=b.dataset
-   if(pos&&(e.detail===0||zoom&&e.pointerType==='touch'))return toggle([pos])
+   if(pos&&(e.detail===0||(zoom||volumeMode)&&e.pointerType==='touch'))return toggle([pos])
    if(pp==='axis')return toggle(ids(num()).filter(w=>ax==='*'||w[0]===ax||w.slice(1)===ax))
    if(pp==='stage')return go(+i)
    if(pp==='size'&&n!==num()){
@@ -6473,19 +6768,24 @@ function makePlanner({root,t,title,dialog,notify,get,set,send,back,importPresets
    }
    if(['editPlate','newPlate','dupPlate'].includes(pp))return plateForm(pp)
    if(pp==='density')return densityForm()
-   if(pp==='showGroups'||pp==='showDensity'){showDensity=pp==='showDensity';return render()}
+   if(['showGroups','showDensity','showVolume','showCombined'].includes(pp)){
+     showDensity=pp==='showDensity'
+     volumeMode=['showVolume','showCombined'].includes(pp)?pp:''
+     render();root.querySelector('[data-pp="'+pp+'"]').focus({preventScroll:true});return
+   }
    if(pp==='ungrouped')return select(ungroupedWells(s))
    if(pp==='densitySelect')return select(densityGroups(s)[Number(i)][1])
    if(pp==='allExports')return exportsDialog()
    if(pp==='undo'||pp==='redo')return pp==='undo'?restore(undo,redo):restore(redo,undo)
-   if(pp==='pick'){showDensity=false;s.activeConditionId=s.conditions[i].id;store();return render()}
+   if(pp==='pick'){volumeMode='';showDensity=false;s.activeConditionId=s.conditions[i].id;store();return render()}
    if(pp==='deselect')return select([])
    if(pp==='pickgroup')return select(groupWells(s,s.activeConditionId))
    if(pp==='fill')return assign(chosen().map(w=>[w,active(s)]))
    if(pp==='clear'||pp==='wipe')return clearDialog(pp==='wipe')
    if(pp==='add'||pp==='edit'||pp==='copy')return condition(pp==='add'?null:pp==='copy'?active(s):s.conditions[i],pp==='copy')
+   if(pp==='data')return manageData({t,dialog,download,readPresets})
    if(pp==='templates')return templates({s,t,get,set,dialog,ask,notify,load:design=>{
-     stage=0;showDensity=false;forgetRun();change(()=>{s=design})
+     stage=0;volumeMode='';showDensity=false;forgetRun();change(()=>{s=design})
    }})
    if(pp==='preview')return bookState.preview?.()
    if(pp==='project')return project()
@@ -6715,6 +7015,9 @@ function guide(){
     [t('实验工作站','Experiment workflow'),t('先选板型和条件，选孔并填入。编排步骤时可点击添加、拖动排序，也可用上下箭头调整。按组步骤跟随布板，固定孔变更后需复核。实验清单可打印、导出 HTML 或 CSV，完整设计 JSON 可重新编辑。快捷计算独立使用。','Assign groups to wells. Add steps, then drag or use arrows to reorder. Groups follow the layout. Recheck fixed wells after changes. Print or export HTML and CSV. Save JSON to edit later. Quick tools are standalone.')],
     [t('实验清单','Run sheet'),t('多板实验可在总览选板、按时间查看或点板名看单板。时间点可填 30 min、48 h 或 Day 2。只在参数兼容时提供跨板合并。确认同批后，在清单内导出。','Select plates, review the timeline or tap a plate tab for its own sheet. Use times like 30 min, 48 h or Day 2. Shared preparation appears only for compatible batches. Export inside Run sheet after confirmation.')],
     [t('时间与预留','Timing and reserves'),t('点「设置起始时间」，填入 0 h 对应的本地时间。步骤的时间点按开始时间计算。跨板合并时可选固定孔数或百分比，按管向上取整。','Set start time defines local time at 0 h. Each time point marks the start of a step. Shared preparations accept fixed extra wells or a percentage rounded up per tube.')],
+    [t('每孔体积','Liquid by well'),t('在孔板布局选「密度 + 体积」，上行是布局记录的接种密度，下行是所选步骤结束后预计的液量。— 表示未知。','In Plate layout choose Both. The top number is the recorded density. Below it is the expected liquid volume after the selected step. A dash means unknown.')],
+    [t('完成核对','Checking progress'),t('合并后，单板只列对应步骤的分装量。如果同孔前序步骤或所用管尚未勾选，确认后可以只勾选当前步骤。','Single plate shows allocations for shared steps. If an earlier task on the same wells or a required tube is unchecked, confirm to mark only the current task.')],
+    [t('数据管理','Manage data'),t('在「更多 → 数据管理」下载完整备份、恢复或按类别清除。恢复会替换本机数据。备份含个人记录，请勿公开。','Use More → Manage data to download a full backup, restore it or clear selected categories. Restoring replaces local data. Keep the backup private.')],
     [t('实验模板','Templates'),t('模板保存在此浏览器。套用会新建独立实验，日期和起始时刻重新填写。导入和快捷计算在「更多」中。','Templates stay in this browser. Set a new date and time for each copy. More contains import and quick tools.')],
     [t('实验台模式','Bench mode'),t('从清单进入，按管配液、按板勾选。完成后展开下一项，退出再进入可继续。合并设置保存在本机，改动设计或选板后需重新确认。导出前可展开「设计检查」核对问题。','Open from the run sheet. Check off each shared tube and each plate step. Reopen to resume. This browser remembers confirmed batches until the design or plate selection changes. Expand Design check to review issues before export.')],
     [t('编辑与进度','Edits and progress'),t('点清单行的「编辑」跳到原步骤。开启「记录进度」后，完成勾选保存在此浏览器，复制步骤不带进度。新建或导入设计会清除勾选。','Edit a row to open its original step. Track progress saves checks in this browser. Copies start unchecked. New and imported designs clear the checks.')],
@@ -7053,7 +7356,7 @@ function plateLink(r){
    $('output').insertAdjacentHTML('afterbegin',`<div class="p-row p-pin"><span>${esc(where)}</span>${btn('recordmix','textBtn',icon('plus',16)+t('加入实验','Add to experiment'))}</div>`)
  }
 }
-const planner=makePlanner({root:$('planner'),t,title,dialog,notify,get:(k,def)=>k==='prefs'?presets:get(k,def),set,send,back,importPresets})
+const planner=makePlanner({root:$('planner'),t,title,dialog,notify,get:(k,def)=>k==='prefs'?presets:get(k,def),set,send,back,importPresets,readPresets})
 
 $('art').innerHTML=plateArt()
 stored=set('mode',mode)
