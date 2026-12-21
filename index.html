@@ -3994,7 +3994,9 @@ function bindRun({slot,s,plates,state,t,go,store,notify}){
    byId.set(key,item)
  }
  const persist=()=>{
-   if(!state.writeChecks({on:tracking.checked,steps:saved}))notify(t('进度未能保存到浏览器','Could not save progress in this browser'))
+   const ok=state.writeChecks({...checks,on:tracking.checked,steps:saved})
+   if(!ok)notify(t('进度未能保存到浏览器','Could not save progress in this browser'))
+   return ok
  }
  const footer=slot.querySelector('[data-book=edit]')
  const point=item=>{
@@ -4036,6 +4038,15 @@ function bindRun({slot,s,plates,state,t,go,store,notify}){
      el.textContent=items.filter(a=>a.done).length+' / '+items.length+t(' 已完成',' done')
    }
  }
+ state.benchProgress={
+   checks,saved,commit(mark){
+     if(mark)tracking.checked=true
+     const ok=persist()
+     update()
+     return ok
+   }
+ }
+ state.reviewStep=(p,i)=>edit(all.get(p+':'+i))
  tracking.onchange=()=>{persist();update()}
  for(const node of nodes){
    const item=all.get(node.dataset.run)
@@ -4121,9 +4132,253 @@ function bindRun({slot,s,plates,state,t,go,store,notify}){
 return {runStamp, bindRun};
 })();
 
+// bench.mjs
+const wm_bench = (() => {
+const {axes,shapes,sizeOf,ranges} = wm_layout;
+const {esc,vol} = wm_ui;
+const {runStamp} = wm_run;
+const {recipeLinks} = wm_library;
+const {resultsBlock,visibleDescription} = wm_record;
+const {typeName} = wm_work;
+
+// Persist explicit confirmations only. Match the selected plate set and recalculate
+// every group from the current compatible steps before any restored value is used.
+function scopeKey(ps){
+ const s=ps[0].s
+ return JSON.stringify([s.projectName,s.experimentDate,ps.map(p=>[p.id,p.name])])
+}
+function prepSnapshot(ps,ids,choices){
+ return choices.size?{scope:scopeKey(ps),ids:[...ids],pairs:[...choices]}:null
+}
+function restorePrep(data,ps,compatible,validate){
+ const empty={choices:new Map(),reset:!!data}
+ if(!data?.pairs||data.scope!==scopeKey(ps)||!Array.isArray(data.ids)||!Array.isArray(data.pairs))return empty
+ const ids=new Set(data.ids),selected=ps.filter(p=>ids.has(p.id))
+ if(selected.length!==ids.size||ids.size<2)return empty
+ try{
+   const groups=new Map(compatible(selected).map(g=>[g.key,g]))
+   const choices=new Map(data.pairs)
+   if(!choices.size||choices.size!==data.pairs.length)return empty
+   for(const [key,n] of choices){
+     if(!groups.has(key)||!Number.isSafeInteger(n)||n<0)return empty
+     validate(groups.get(key),n)
+   }
+   return {choices,ids}
+ }catch{return empty}
+}
+
+// Warnings belong to the report snapshot, never to the editable design.
+function flagSteps(p,t,minutes){
+ const prior=new Map()
+ let last=null
+ for(const r of p.list){
+   const {x,ref}=r,m=minutes(x.when)
+   if(m!==null){
+     if(last!==null&&m<last)r.warnings.push(t('时间早于前面的步骤，请复核顺序。','Earlier than a preceding step. Review the order.'))
+     last=m
+   }
+   if(r.error||['note','legacy'].includes(x.type))continue
+   const d=x.d
+   if(x.type==='stain'&&r.prior.length>1&&r.prior.some(v=>v!=null&&Number(d.left)>v))
+     r.warnings.push(t('部分孔的保留量高于已有体积。','Retained volume exceeds the available liquid in some wells.'))
+   if(x.type==='blue'&&d.basis==='add'&&d.follow!=='yes'&&r.prior.some(v=>v!=null&&Math.abs(v-Number(d.vol))>1e-8))
+     r.warnings.push(t('手填已有体积与前序记录不同，请核对实测值。','Entered volume differs from the recorded volume. Check the measured value.'))
+   if(['seed','ecm'].includes(x.type)||m===null&&!x.when.trim())continue
+   const key=JSON.stringify([m??x.when.trim(),x.type,Object.keys(d).sort().map(k=>[k,d[k]])])
+   const used=prior.get(key)||new Map()
+   const overlap=ref.all.filter(w=>used.has(w))
+   if(overlap.length){
+     const steps=[...new Set(overlap.map(w=>used.get(w)))]
+     for(const i of steps)p.list[i-1].warnings.push(t('与 #'+(r.i+1)+' 的操作重复，请核对。','Check for overlap with step #'+(r.i+1)+'.'))
+     const earlier=steps.map(i=>'#'+i).join(', ')
+     r.warnings.push(t('与 '+earlier+' 同时、同参数，核对是否重复操作','Same time and settings as '+earlier+'. Check for a duplicate')+' · '+ranges(overlap))
+   }
+   ref.all.forEach(w=>used.set(w,r.i+1))
+   prior.set(key,used)
+ }
+}
+function reviewListFor(plates,one,t){
+ const issues=[]
+ for(const p of plates){
+   if(!p.list.length)issues.push({p,text:t('未安排步骤','No steps assigned')})
+   for(const r of p.list){
+     const messages=[r.error,...r.warnings].filter(Boolean)
+     if(!one&&r.sourcePlate&&!plates.some(a=>a.id===r.sourcePlate))messages.push(t('来源板未选，请核对。','Source plate outside selection.'))
+     if(messages.length)issues.push({p,r,text:messages.join(' · ')})
+   }
+ }
+ return issues
+}
+function reviewList(issues,t,editable){
+ if(!issues.length)return ''
+ return '<details class="bench-review"><summary>'+t('设计检查 · '+issues.length+' 项待核对','Design check · '+issues.length+' to review')+'</summary>'+issues.map(({p,r,text},i)=>{
+   const label=esc(p.name+(r?' #'+(r.i+1)+' · '+r.title:''))
+   return '<div>'+(editable&&r&&r.x.type!=='legacy'?'<button type="button" class="textBtn" data-review-step="'+i+'">'+label+' ↗</button>':'<b>'+label+'</b>')+'<div>'+esc(text)+'</div></div>'
+ }).join('')+'</details>'
+}
+function wellMap(p,r,t){
+ const cols=shapes[sizeOf(p.id)][1],names=Array.from({length:cols},(_,i)=>i+1)
+ const wells=new Set(r.ref.wells),controls=new Set(r.ref.control)
+ const cells=axes(p.id).map(row=>'<b>'+row+'</b>'+names.map(n=>{
+   const w=row+n
+   return '<i class="'+(controls.has(w)?'control':wells.has(w)?'sample':'')+'">'+(controls.has(w)?'C':wells.has(w)?'●':'')+'</i>'
+ }).join('')).join('')
+ return '<div class="bm-map" aria-hidden="true" style="--cols:'+cols+'"><b></b>'+names.map(n=>'<b>'+n+'</b>').join('')+cells+'</div>'+(controls.size?'<small>C · '+t('仅二抗对照','Secondary only')+'</small>':'')
+}
+function benchCards(boards,preparations,schedule,minutes,t){
+ // Preserve recorded order when time labels are incomplete or conflicting.
+ const timed=boards.every(p=>!p.reversed&&p.list.every(r=>minutes(r.x.when)!==null))
+ const list=timed?schedule(boards,t).flatMap(g=>g.entries):boards.flatMap(p=>p.list.map(r=>({p,r})))
+ const pending=new Map(preparations.map(a=>[a.firstTube,a]))
+ const cards=[]
+ for(const {p,r} of list){
+   const a=pending.get(r.prep)
+   if(a){
+     pending.delete(r.prep)
+     a.tubes.forEach((tube,i)=>cards.push({id:'batch:'+(a.firstTube+i),stamp:a.token,prep:true,title:tube.title,where:a.time+' · '+a.plates,body:()=>tube.body}))
+   }
+   const name=typeName(r.x,t)
+   cards.push({id:p.id+':'+r.x.id,stamp:runStamp(p,r),error:r.error,warn:r.warnings.length,
+     where:p.name+' · '+(r.x.when||t('时间未填','No time entered'))+' · #'+(r.i+1),
+     title:r.title+(r.title!==name?' · '+name:''),
+     body:()=>(r.pooled?resultsBlock(r,t):'')+'<div class="bm-context"><div>'+recipeLinks(p.s,null,t)+recipeLinks(p.s,r.x,t)+'<div class="wf-desc">'+visibleDescription(p.s,r,t)+'</div></div><div>'+wellMap(p,r,t)+'</div></div>'+
+       (r.x.note?'<p class="wf-notes">'+esc(r.x.note)+'</p>':'')+(r.pooled?'':resultsBlock(r,t))})
+ }
+ return {cards,timed}
+}
+function openBench({slot,state,t,reportT,external,review,boards,preparations,schedule,minutes}){
+ const {cards,timed}=benchCards(boards,preparations,schedule,minutes,reportT)
+ if(!cards.length)return
+ const {checks,saved,commit}=state.benchProgress
+ const prep=checks.prep||{}
+ const tubes=cards.filter(c=>c.prep).length
+ const done=c=>!c.error&&(c.prep?prep:saved)[c.id]===c.stamp
+ let index=cards.findIndex(c=>c.id===checks.cursor)
+ if(index<0)index=Math.max(0,cards.findIndex(c=>!done(c)))
+ const pane=document.createElement('dialog')
+ pane.className='bench-mode'
+ pane.setAttribute('aria-label',t('实验台模式','Bench mode'))
+ pane.innerHTML=`<header><div class="bm-row"><b>${t('实验台模式','Bench mode')}</b><span data-count></span><button type="button" class="pbtn" data-quit>${t('退出','Exit')}</button></div>
+ <progress max="${cards.length}"></progress><select aria-label="${t('跳转到操作','Jump to task')}"></select><div role="alert" class="bm-status"></div></header>
+ <div class="bm-body bk-view" tabindex="0"><section class="wf-paper"></section></div>
+ <footer><button class="pbtn" data-prev>${t('上一步','Previous')}</button><button class="primary" data-mark></button><button class="pbtn" data-next>${t('下一步','Next')}</button></footer>`
+ slot.append(pane)
+ const q=s=>pane.querySelector(s),pick=q('select'),mark=q('[data-mark]'),content=q('section')
+ const progress=q('progress')
+ if(tubes){
+   const line=document.createElement('small')
+   line.className='bm-breakdown'
+   line.textContent=t((cards.length-tubes)+' 步 + '+tubes+' 管',(cards.length-tubes)+' steps + '+tubes+' tubes')
+   q('[data-count]').after(line)
+ }
+ progress.setAttribute('aria-label',t('操作进度','Task progress'))
+ const persist=marking=>{
+   checks.cursor=cards[index].id
+   checks.prep=prep
+   if(!commit(marking))q('.bm-status').textContent=t('进度仅本页有效，未写入浏览器。','Progress could not be saved in this browser.')
+ }
+ function show(){
+   const c=cards[index],count=cards.filter(done).length,checked=done(c)
+   q('[data-count]').textContent=count+' / '+cards.length+t(' 已完成',' done')
+   progress.value=count
+   pick.innerHTML=cards.map((item,i)=>'<option value="'+i+'">'+esc((done(item)?'✓ ':item.warn||item.error?'⚠ ':'')+(i+1)+' · '+(item.prep?item.title+' · '+item.where:item.where+' · '+item.title))+'</option>').join('')
+   pick.selectedIndex=index
+   const alerts=[c.prep?t('本步只配这一管。分装到各板时再逐板勾选。','Prepare this tube only. Mark dispensing separately on each plate.'):'',state.mode==='one'&&state.choices.size?t('单板独立计算。已合并配液时请返回多板视图。','Independent quantities. Use the multi-plate view for shared preparations.'):'',external?t('临时预览 · 进度不会写入原实验','Preview · progress is temporary'):'',!timed&&boards.length>1?t('时间未填齐或顺序冲突，按板内步骤显示。','Missing or conflicting times. Following plate order.'):'',state.poolReset?t('合并已解除，请核对。','Sharing reset. Review before use.'):''].filter(Boolean)
+   const changed=!!(c.prep?prep:saved)[c.id]&&!checked
+   content.innerHTML='<div class="bm-label" aria-live="polite">'+esc(c.where)+'</div><h2>'+esc(c.title)+'</h2>'+
+     (checked?'<b class="bm-ok">✓ '+t('已完成','Completed')+'</b>':changed?'<b class="bm-caution">'+t('设置有改动，请复核','Settings changed. Review this task.')+'</b>':'')+
+     alerts.map(a=>'<p class="bm-caution">'+a+'</p>').join('')+
+     reviewList(review,t,false)+(boards[0].s.globalNotes?'<details class="bm-notes"><summary>'+t('实验备注','Experiment notes')+'</summary><p class="wf-notes">'+esc(boards[0].s.globalNotes)+'</p></details>':'')+c.body()
+   q('[data-prev]').disabled=index===0
+   q('[data-next]').disabled=index===cards.length-1
+   mark.disabled=!!c.error
+   mark.textContent=c.error?t('待填写','Incomplete'):checked?t('撤销完成','Undo completion'):c.prep?t('配液完成','Prepared'):t('标记完成','Mark done')
+   mark.classList.toggle('bm-done',checked)
+   q('.bm-body').scrollTop=0
+ }
+ const move=i=>{index=i;show();persist(false)}
+ pick.onchange=()=>move(pick.selectedIndex)
+ q('[data-prev]').onclick=()=>move(index-1)
+ q('[data-next]').onclick=()=>move(index+1)
+ mark.onclick=()=>{
+   const c=cards[index],data=c.prep?prep:saved
+   if(c.error)return
+   if(done(c))delete data[c.id]
+   else{
+     data[c.id]=c.stamp
+     const next=cards.findIndex((a,i)=>i>index&&!done(a))
+     if(next>=0)index=next
+   }
+   show()
+   persist(true)
+ }
+ q('[data-quit]').onclick=()=>pane.close()
+ pane.onclick=pane.onkeydown=e=>e.stopPropagation()
+ pane.onclose=()=>pane.remove()
+ show()
+ pane.showModal()
+}
+const benchCSS=`
+.bench-review{border-radius:10px;background:#fff6e6;color:#73400b;font-size:.96rem;line-height:1.5;margin:8px 0;padding:0 14px;overflow-wrap:anywhere}
+.bench-review summary{font-weight:640;cursor:pointer;padding:12px 0}
+.bench-review>div{border-top:1px solid #ebd8b8;padding:9px 0}
+.bench-review .textBtn{color:#243f93;text-align:left;padding:2px 0;min-height:34px}
+.bk-tools .bench-launch{color:#473486;border:1px solid #b3a8e4;background:#f3f0ff;font-weight:650}
+body:has(.bench-mode[open]){overflow:hidden}
+dialog.bench-mode[open]{box-sizing:border-box;margin:auto;display:grid;grid-template-rows:auto minmax(0,1fr) auto;width:min(980px,96vw);height:95dvh;max-height:95dvh;max-width:none;background:white;overflow:hidden;color:#192743;--bm-pad:clamp(13px,3vw,32px);font:17px/1.5 system-ui,sans-serif}
+.bench-mode::backdrop{background:#172547aa}
+.bench-mode>header,.bench-mode>footer{padding:12px var(--bm-pad);background:#f5f7ff;min-width:0}
+.bench-mode>header{border-bottom:1px solid #d6dcf6;position:static;display:block}
+.bench-mode .bm-row,.bench-mode>footer{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.bench-mode>footer{border-top:1px solid #d6dcf6;padding-bottom:max(12px,env(safe-area-inset-bottom))}
+.bench-mode .bm-row b{color:#263f96}
+.bench-mode button,.bench-mode select{min-height:44px;font-size:16px;min-width:0;margin:0}
+.bench-mode button{padding-inline:14px;justify-content:center;white-space:normal}
+.bench-mode .bm-notes{margin:7px 0;color:#304d9e}
+.bench-mode .bm-notes summary{cursor:pointer;padding:6px 0}
+.bench-mode .bm-breakdown{font-size:14px;color:#425875}
+.bench-mode select:focus-visible{outline:2px solid #304daf!important;outline-offset:1px}
+.bench-mode select{display:block;appearance:auto;height:44px;background:#fff;width:100%;text-overflow:ellipsis;color:#243961;border:1px solid #aab8dd;border-radius:8px;padding:7px 30px 7px 12px}
+.bench-mode button:disabled{opacity:.55}
+.bench-mode progress{display:block;accent-color:#3155ba;height:9px;margin:5px 0 10px;width:100%}
+.bench-mode [data-count]{margin-right:auto;color:#425875;font-size:.95em}
+.bench-mode [data-mark]{flex:1;max-width:390px;background:#304daf;color:white;font-weight:650}
+.bench-mode [data-mark].bm-done{background:#166249}
+.bench-mode .bm-body{padding:16px var(--bm-pad) 28px;overflow:auto;overscroll-behavior:contain;min-width:0}
+.bench-mode .bm-body>.wf-paper{font-size:1em;line-height:1.55}
+.bench-mode .bm-label{color:#304d9e;font-weight:660;font-size:1.04em}
+.bench-mode .bm-body h2{color:#192743;font-size:1.38em;margin:3px 0 12px}
+.bench-mode .bm-context{display:grid;grid-template-columns:1fr minmax(200px,32%);gap:12px;align-items:center}
+.bench-mode .bm-map{display:grid;grid-template-columns:repeat(calc(var(--cols) + 1),1fr);max-width:300px;gap:3px;font:600 12px/1.2 system-ui;color:#435880;text-align:center;align-items:center}
+.bench-mode .bm-map i{display:grid;place-items:center;border-radius:50%;aspect-ratio:1;background:#edf1f9;color:white;font:normal 9px system-ui}
+.bench-mode .bm-map .sample{background:#3456be}
+.bench-mode .bm-map .control{background:#76429b;border-radius:4px}
+.bench-mode .bm-ok{color:#156046}
+.bench-mode .bm-status,.bench-mode .bm-caution{color:#804806;font-size:.94em}
+.bench-mode .wm-mix .wm-shot b{font-size:1.18em}
+.bench-mode .wf-paper .wm-mix td.wm-amount{font-size:1.04em}
+.bench-mode .wf-desc{font-size:1em}
+@media(max-width:660px){
+ dialog.bench-mode[open]{width:100vw;max-height:100dvh;height:100dvh;border:none;border-radius:0;font-size:16px}
+ .bench-mode .bm-context{display:flex;flex-direction:column-reverse;align-items:stretch}
+ .bench-mode .bm-map{margin:auto;width:220px;max-width:100%;gap:2px}
+ .bench-mode .bm-row,.bench-mode>footer{gap:5px}
+ .bench-mode .bm-row{flex-wrap:wrap}
+ .bench-mode .bm-breakdown{font-size:13px;order:4;flex:1 0 100%}
+ .bench-mode button{font-size:15px;padding-inline:8px}
+ .bench-mode [data-count]{font-size:14px}
+}
+@media(max-height:490px){.bench-mode>header,.bench-mode>footer{padding-block:3px}.bench-mode progress{display:none}}
+@media print{.bench-mode,.bench-review{display:none!important}}
+`
+
+return {prepSnapshot, restorePrep, flagSteps, reviewListFor, reviewList, benchCards, openBench, benchCSS};
+})();
+
 // book.mjs
 const wm_book = (() => {
 const {pipettePlan} = wm_pipette;
+const {benchCSS,openBench,reviewListFor,reviewList,flagSteps,restorePrep,prepSnapshot} = wm_bench;
 const {bindRun} = wm_run;
 const {region,reportSections,additionSheet,setReadingView,focusPositions} = wm_reading;
 const {groupWells,label,cleanDesign,plateKeys,plateTitle,plateLabel,usedWells,sizeOf,densityGroups,densityMap,ranges,ids,current} = wm_layout;
@@ -4161,6 +4416,7 @@ function collectPlates(s,t,dial=false){
  return plateKeys(snapshot).map(id=>{
    const state={...snapshot,plateType:id},list=runWorkflow(state,t,dial)
    const p={id,s:state,label:plateLabel(state),name:plateTitle(state),list,wells:usedWells(state).length}
+   flagSteps(p,t,minutes)
    p.cells=cellTotal(p)
    p.incomplete=list.filter(r=>r.error).length
    p.flagged=list.filter(r=>r.warnings.length).length
@@ -4263,16 +4519,22 @@ function batchReport(g,extra,firstTube,t,dial,boards,brief){
  const type=typeName(g.r.x,t)
  const name=type+t(' · 跨板合并配液',' · Shared preparation')
  const plates=t('适用孔板：','Plates: ')+g.items.map(({p})=>p.name).join(t('、',', '))
- const label=identity(g,t,false)
- const reserve=t('每批预留 ','Extras per batch ')+extra+t(' 孔，原各板合计 ',' wells, original sum ')+g.reserve
+ const d=g.r.x.d,seed=g.r.x.type==='seed'
+ const time=g.time==null?t('时间未填','Time not entered'):timeText(g.time)
+ const label=seed?[time,g.sample.cell,g.sample.passage,g.medium[1]].join(' · '):identity(g,t,false)
+ const dose=number(seed&&d.kind==='split'?d.dose:d.vol)
+ const facts=seed?[[t('细胞原液','Cell stock'),d.stock+' cells/mL'],[t('每孔接种','Suspension / well'),vol(dose)],...(dose!==number(d.vol)?[[t('每孔终体积','Final / well'),vol(number(d.vol))]]:[]),[t('实验孔数','Sample wells'),sum(g.batches.map(b=>b.wells))]]:[]
+ const metrics=seed?'<dl class="prep-facts">'+facts.map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+esc(v)+'</dd></div>').join('')+'</dl>':''
+ const reserve=t('每批预留 ','Extras per batch ')+extra+t(' 孔',' wells')+(extra===g.reserve?'':t(' · 原各板合计 ',' · Original total ')+g.reserve)
  const totals=seedBatchTotal(g,extra,t)
- const rows=[[name,label],[plates],[reserve],...(g.r.x.note?[[g.r.x.note]]:[]),...(totals?[[totals]]:[])]
- let html=`<section class="bk-pool wf-paper" id="batch-${firstTube}"><h3>${esc(name)}</h3><p><b>${esc(plates)}</b></p><p>${esc(label)}</p><p>${reserve}</p>${totals?`<p><b>${totals}</b></p>`:''}`
+ const rows=[[name,label],[plates],...facts,[reserve],...(g.r.x.note?[[g.r.x.note]]:[]),...(totals?[[totals]]:[])]
+ let html=`<section class="bk-pool wf-paper" id="batch-${firstTube}"><h3>${esc(name)}</h3><p><b>${esc(plates)}</b></p><p>${esc(label)}</p>${metrics}<p>${reserve}</p>${totals?`<p><b>${totals}</b></p>`:''}`
  if(g.r.x.note)html+='<p class="wf-notes">'+esc(g.r.x.note)+'</p>'
- const notes=new Map()
+ const notes=new Map(),tubes=[]
  for(const [i,b] of pool(g,extra,t,dial).entries()){
    const sub='Tube '+(firstTube+i)+' · '+(b.density!==null?fmt(b.density)+' cells/well':type)
-   const heading=sub+' · '+b.wells+t(' 实验孔',' sample wells')+' + '+extra+t(' 预留',' extra')
+   const quantity=b.wells+t(' 实验孔',' sample wells')+' + '+extra+t(' 预留',' extra')
+   const heading=sub+' · '+quantity
    const head=[t('孔板','Plate'),t('步骤','Step'),t('孔数','Wells'),t('孔位','Positions')]
    const map=b.allocations.map((a,i)=>{
      const item=g.items[i]
@@ -4281,7 +4543,8 @@ function batchReport(g,extra,firstTube,t,dial,boards,brief){
      notes.get(key).push(sub+' · '+a.wells.length+t(' 孔',' wells')+' · '+ranges(a.wells))
      return [item.p.label,a.step,a.wells.length,ranges(a.wells)]
    })
-   if(brief&&map.every(row=>row.slice(1).join('|')===map[0].slice(1).join('|'))){
+   const same=map.every(row=>row.slice(1).join('|')===map[0].slice(1).join('|'))
+   if(brief&&same){
      const names=map.map((row,i)=>g.items[i].p.name).join(' / ')
      map.splice(0,map.length,[names,...map[0].slice(1)])
      head[2]=t('每板孔数','Wells / plate')
@@ -4289,7 +4552,14 @@ function batchReport(g,extra,firstTube,t,dial,boards,brief){
    const allocation=brief&&map.length===1
      ?'<p class="run-allocation">'+esc(map[0][0]+' · #'+map[0][1]+' · '+map[0][3]+' · '+map[0][2]+t(' 孔/板',' wells/plate'))+'</p>'
      :table(head,map)
-   html+='<section class="wf-batch"><h4>'+esc(heading)+'</h4>'+allocation+b.result.html+'</section>'
+   const body=seed?b.result.html.replace(/^<p>[^<]*<\/p>/,''):b.result.html
+   html+='<section class="wf-batch"><h4>'+esc(heading)+'</h4>'+allocation+body+'</section>'
+   if(!brief){
+     const info=seed?[g.sample.cell,g.sample.passage,g.medium[1],d.stock+' cells/mL',vol(dose)+t(' 悬液/孔',' suspension/well')].join(' · '):label
+     const positions=same?'<p>'+esc(map[0][3]+' · '+map[0][2]+t(' 孔/板',' wells/plate'))+'</p>':allocation
+     const note=g.r.x.note?'<p class="wf-notes">'+esc(g.r.x.note)+'</p>':''
+     tubes.push({title:sub,body:'<p>'+esc(info)+'</p>'+note+'<strong>'+esc(quantity)+'</strong>'+positions+body})
+   }
    rows.push([heading],head,...map,...b.result.rows)
  }
  for(const {p,r} of g.items){
@@ -4299,9 +4569,9 @@ function batchReport(g,extra,firstTube,t,dial,boards,brief){
    const top=r.x.type==='seed'?number(d.vol)-disp:0
    const dose=t('每孔分装 ','Dispense per well ')+vol(disp)+(top>0?t('，另补培养基 ',' plus medium ')+vol(top):'')
    const lines=[t('已计入合并配液，请勿重复配制。','Included in shared preparation. Do not prepare again.'),...notes.get(p.id),dose]
-   target.list[r.i]={...r,pooled:true,html:'<div class="bk-ref">'+lines.map(l=>'<div>'+esc(l)+'</div>').join('')+'</div>',rows:lines.map(l=>[l])}
+   target.list[r.i]={...r,pooled:true,prep:firstTube,html:'<div class="bk-ref">'+lines.map(l=>'<div>'+esc(l)+'</div>').join('')+'</div>',rows:lines.map(l=>[l])}
  }
- return {html:html+'</section>',rows}
+ return {html:html+'</section>',rows,firstTube,tubes,time,plates,token:JSON.stringify([g.key,extra,firstTube])}
 }
 
 
@@ -4471,7 +4741,7 @@ function compose(plates,view,choices,t,dial=false,brief=false){
  if(!plates.length)throw Error(t('请选择孔板','Choose a plate'))
  const boards=plates.map(p=>({...p,list:p.list.slice()}))
  const s=boards[0].s
- if(view==='one'&&!brief)return {html:reportBody(s,t,dial),rows:flowCSV(s,t,dial)}
+ if(view==='one'&&!brief)return {html:reportBody(s,t,dial,false,boards[0].list),rows:flowCSV(s,t,dial,false,boards[0].list)}
  const matches=compatible(plates)
  const active=view==='one'?[]:matches.filter(g=>choices.has(g.key))
  // Each shared recipe gets one tube label across the entire report.
@@ -4514,7 +4784,7 @@ function compose(plates,view,choices,t,dial=false,brief=false){
    html+=`<details class="bk-fold bk-plate" id="plate-${p.id}"><summary>${esc(p.label)} · ${p.list.length} ${t('步','steps')}　${esc(status(p,t))}</summary><div class="bk-inset">${reportBody(p.s,t,dial,true,p.list)}</div></details>`
    rows.push([],...flowCSV(p.s,t,dial,true,p.list))
  }
- return {html,rows,shared:shared.length}
+ return {html,rows,shared:shared.length,boards,preparations:shared}
 }
 function offlineView(book,title,t){
  const full=book.html.replaceAll('<details class="bk-fold','<details open class="bk-fold')
@@ -4535,7 +4805,7 @@ function configure(group,state,t,dial,dialog,draw){
  <small>${t('原各板合计每批预留 ','Original total per batch · ')}${group.reserve}${t(' 孔。这里填的是整批共用预留，不再叠加。',' wells. This value replaces the per-plate extras.')}</small>
  <div id="bkEstimate" aria-live="polite"></div>
  <label class="bk-confirm"><input class="wm-step-check" type="checkbox" required>${confirm}</label>
- <small>${t('仅用于当前预览和清单导出。重新选板、编辑或刷新后恢复独立计算。','Only for this preview and its report exports. Changing the plate set, editing or reloading resets shared preparation.')}</small>
+ <small>${state.writePrep?t('本机记住已确认的合并和预留。更换选板或编辑设计后需重新确认。','Saved in this browser. Confirm again after changing the design or selected plates.'):t('仅用于本次临时预览。','Only for this preview.')}</small>
  <div class="buttons"><button type="button" class="secondary" data-action="close">${t('取消','Cancel')}</button><button type="submit" class="primary" disabled>${t('应用合并','Apply shared preparation')}</button></div></form>`)
  const f=document.getElementById('bkConfig'),submit=f.querySelector('[type=submit]'),input=f.elements.namedItem('extras'),info=f.querySelector('#bkEstimate')
  function check(){
@@ -4552,7 +4822,7 @@ function configure(group,state,t,dial,dialog,draw){
    }catch(e){info.textContent=e.message}
  }
  f.oninput=check
- f.onsubmit=e=>{e.preventDefault();check();if(submit.disabled)return;state.poolReset=false;state.choices.set(key,input.valueAsNumber);f.closest('dialog').close();draw()}
+ f.onsubmit=e=>{e.preventDefault();check();if(submit.disabled)return;state.poolReset=false;state.choices.set(key,input.valueAsNumber);f.closest('dialog').close();draw(true)}
  check()
 }
 
@@ -4588,10 +4858,17 @@ function mountBook({slot,s,t,reportT,langMenu,dial,dialog,notify,output,go,rende
  if(state.ids&&!plates.some(p=>state.ids.has(p.id)))state.ids=null
  if(!state.mode)state.mode=many?'all':'one'
  if(!state.ids)state.ids=new Set(plates.map(p=>p.id))
- if(!state.choices)state.choices=new Map()
+ if(!state.choices){
+   const saved=state.readPrep?.()
+   const restored=restorePrep(saved,plates,compatible,(g,n)=>pool(g,n,reportT,dial))
+   state.choices=restored.choices
+   if(restored.ids)state.ids=restored.ids
+   if(restored.reset){state.poolReset=true;if(saved?.pairs)state.writePrep?.({reset:true})}
+ }
+ if(external)state.benchProgress={checks:{},saved:{},commit:()=>true}
  if(!many&&state.mode==='all')state.mode='one'
  const currentPlate=()=>plates.find(p=>p.id===s.plateType)
- let book,groups,selected
+ let book,groups,selected,review
  const choose=()=>{
    const labels=plates.map((p,i)=>`<label class="bk-confirm"><input class="wm-step-check" type="checkbox" data-board="${i}" ${state.ids.has(p.id)?'checked':''}>${esc(p.label)} · ${p.wells} ${t('孔','wells')}</label>`)
    dialog(t('选择预览及导出的孔板','Select plates for preview and export'),`<form id="bkScope" class="p-stack"><div class="bk-head"><button class="textBtn" type="button" data-sel="all">${t('全选','Select all')}</button><button class="textBtn" type="button" data-sel="none">${t('清空选择','Clear selection')}</button></div>${labels.join('')}${state.choices.size?'<p>'+t('改变选择将取消当前合并。','Changing selection resets shared preparation.')+'</p>':''}<div class="buttons"><button class="secondary" type="button" data-action="close">${t('取消','Cancel')}</button><button class="primary" type="submit"></button></div></form>`)
@@ -4605,7 +4882,7 @@ function mountBook({slot,s,t,reportT,langMenu,dial,dialog,notify,output,go,rende
      const ids=pick()
      if(!ids.length)return
      if(ids.length!==state.ids.size||ids.some(id=>!state.ids.has(id)))state.choices.clear()
-     state.reading=null;state.ids=new Set(ids);f.closest('dialog').close();draw()
+     state.reading=null;state.ids=new Set(ids);f.closest('dialog').close();draw(true)
    }
    update()
  }
@@ -4622,7 +4899,7 @@ function mountBook({slot,s,t,reportT,langMenu,dial,dialog,notify,output,go,rende
      ${one&&state.choices.size?'<span class="bk-warn">'+t('合并配液仅用于多板视图。','Shared batches only appear in multi-plate views.')+'</span>':''}
      ${state.poolReset?'<span class="bk-warn">'+t('编辑后已解除合并，请核对。','Sharing reset after edits. Please review.')+'</span>':''}
      <button class="textBtn" data-out="back">${t('返回清单调整范围与配液','Change view or preparation in sheet')}</button></div>
-     <label class="wf-field">${t('内容','Content')}<select id="outStyle">
+     ${reviewList(review,t,false)}<label class="wf-field">${t('内容','Content')}<select id="outStyle">
        <option value="bench">${t('实验操作版','Bench sheet')}</option>
        <option value="full">${t('完整记录版','Full report')}</option></select></label>
      <small id="outExplain"></small>
@@ -4665,11 +4942,17 @@ function mountBook({slot,s,t,reportT,langMenu,dial,dialog,notify,output,go,rende
      try{output('printflow')}finally{area.remove();old.hidden=false;window.scrollTo(0,y)}
    }
  }
- function draw(){
+ function draw(save=false){
+   if(save&&!external){
+     const data=prepSnapshot(plates,state.ids,state.choices)
+     state.prepFailed=!state.writePrep(data)
+     if(state.prepFailed)state.writePrep(null)
+   }
    const one=state.mode==='one'
    selected=one?[currentPlate()]:plates.filter(p=>state.ids.has(p.id))
    groups=one?[]:compatible(selected)
    book=compose(selected,state.mode,state.choices,reportT,dial)
+   review=reviewListFor(selected,one,reportT)
    const modes=many?['all','time','one']:['one','time']
    const scope=one?esc(currentPlate().label):selected.length+' / '+plates.length+t(' 块板',' plates')
    const tools=groups.map((g,i)=>{
@@ -4678,14 +4961,17 @@ function mountBook({slot,s,t,reportT,langMenu,dial,dialog,notify,output,go,rende
      <div>${b('pool',on?t('调整预留','Edit extras'):t('跨板合并配液','Combine batches'),'pbtn wm-accent','data-i="'+i+'"')}${on?b('remove',t('分开计算','Separate'),'textBtn','data-i="'+i+'"'):''}</div></div>`
    }).join('')
    const singleHint=one&&state.choices.size?t('单板详情显示独立配液，已确认的合并仅用于多板视图。','Single plate shows independent quantities. Shared batches apply in multi-plate views.'):''
-   slot.innerHTML=`<style>${reportCSS}${bookCSS}</style><div class="card wf-report">
+   slot.innerHTML=`<style>${reportCSS}${bookCSS}${benchCSS}</style><div class="card wf-report">
      <div class="bk-tools">${external?`<div class="bk-head bk-ref"><b>${t('临时预览 · 当前实验保持不变','Preview · Your current design is unchanged')}</b>${b('exit',t('返回当前实验','Back to current design'))}</div>`:''}<div class="bk-head"><div class="bk-tabs" role="group" aria-label="${t('清单视图','Report view')}">${modes.map(k=>b(k,words(k,t),'','aria-pressed="'+(k===state.mode)+'"')).join('')}</div>${langMenu()}</div>
      <div class="bk-head bk-options"><div>${many&&!one?b('choose',t('选板','Select plates')+' · '+scope):external&&many?'<select id="bkPlate" aria-label="'+t('切换孔板','Switch plate')+'">'+plates.map((p,i)=>'<option value="'+i+'" '+(s.plateType===p.id?'selected':'')+'>'+esc(p.label)+'</option>').join('')+'</select>':'<b>'+scope+'</b>'}
      ${!one?b('expand',t('全部展开','Expand all'),'textBtn')+b('collapse',t('全部折叠','Collapse all'),'textBtn'):''}</div>
      <div class="wf-exports">
      ${external?'':`<label class="run-toggle"><input class="wm-step-check" type="checkbox" data-track>${t('记录进度','Track progress')}</label><strong data-progress aria-live="polite"></strong>`}
+     ${selected.some(p=>p.list.length)?b('bench',t('实验台模式','Bench mode'),'pbtn bench-launch'):''}
      ${b('export',t('导出清单','Export sheet'),'pbtn wm-accent')}</div></div>
      ${state.poolReset?'<div class="bk-alert">'+t('设计有改动，已恢复分板计算。请重新核对合并配液。','Design edited. Individual batches restored. Review before combining again.')+'</div>':''}
+     ${state.prepFailed?'<div class="bk-alert">'+t('合并设置未能保存，请在离开前导出清单。','Could not save sharing. Export before leaving.')+'</div>':''}
+     ${reviewList(review,t,!external)}
      ${tools}${singleHint?'<p class="bk-alert">'+singleHint+'</p>':''}
      <p class="wf-muted bk-hint">${external?t('导出范围与当前预览一致。','Exports match this preview.'):b('preview',t('预览其他设计','Preview another design'),'textBtn')+' · '+t('清单导出当前视图，「保存设计」保留全部原始步骤。','Report exports follow this view and plate selection. Save design keeps all original steps.')}</p></div>
      <div class="bk-view">${book.html}</div><div class="wf-end">${external?b('exit',t('← 返回当前实验','← Back to current design')):b('edit',t('← 继续编辑','← Edit steps'))}</div></div>`
@@ -4698,6 +4984,11 @@ function mountBook({slot,s,t,reportT,langMenu,dial,dialog,notify,output,go,rende
    if(external&&e.target.id==='bkPlate'){s.plateType=plates[+e.target.value].id;draw();return}
    if(!external&&e.target.id==='wfLanguage'){s.reportLang=e.target.value;store();render()}}
  slot.onclick=async e=>{
+   const issue=e.target.closest('[data-review-step]')
+   if(issue&&!external){
+     const {p,r}=review[Number(issue.dataset.reviewStep)]
+     state.reviewStep(p.id,r.i);return
+   }
    const row=e.target.closest('tr[data-positions]')
    if(row){focusPositions(row);return}
    const step=e.target.closest('.wf-route a')
@@ -4718,9 +5009,10 @@ function mountBook({slot,s,t,reportT,langMenu,dial,dialog,notify,output,go,rende
    if(['all','time','one'].includes(k)){state.reading=null;state.mode=k;draw();return}
    if(k==='preview'&&!external)return showPreview()
    if(k==='exit'&&external)return render()
+   if(k==='bench')return openBench({slot,state,t,reportT,external,review,boards:book.boards||selected,preparations:book.preparations||[],schedule,minutes})
    if(k==='choose')return choose()
    if(k==='pool')return configure(groups[i],state,t,dial,dialog,draw)
-   if(k==='remove'){state.choices.delete(groups[i].key);draw();return}
+   if(k==='remove'){state.choices.delete(groups[i].key);draw(true);return}
    if(k==='expand'||k==='collapse'){slot.querySelectorAll('.bk-fold,.ir-extra').forEach(d=>d.open=k==='expand');return}
    if(k==='edit')return state.editCurrent()
    if(k==='export')return exportMenu()
@@ -4730,6 +5022,11 @@ function mountBook({slot,s,t,reportT,langMenu,dial,dialog,notify,output,go,rende
 
 
 const bookCSS=`
+.prep-facts{display:flex;gap:10px 24px;flex-wrap:wrap;background:#f1f5ff;color:#344868;padding:12px 16px;margin:10px 0;border-radius:10px;break-inside:avoid}
+.prep-facts dt{font-size:.9em}.prep-facts dd{margin:3px 0 0;font-weight:650;color:#203c87;font-size:1.06em}
+.wf-paper .wm-mix td.wm-amount{background:#f5f8ff;color:#183b87}
+.wf-paper .wm-mix .wm-shot b{font-size:1.09em}
+@media print{.prep-facts{gap:6px 20px;padding:5px 0;margin:3px 0}.wf-paper .wm-mix .wm-shot b{font-size:1em}}
 #planner:has(>.bk-external)>:not(.bk-external){display:none!important}
 #bkImport input,#bkImport textarea,#bkPlate{display:block;max-width:100%}
 #bkImport textarea{width:100%;margin-top:7px}
@@ -5455,9 +5752,12 @@ function makePlanner({root,t,title,dialog,notify,get,set,send,back,importPresets
      notify(t('已撤销跨板复制','Plate copy undone'))
    }})
  }
- const forgetRun=()=>{bookState={};if(!protectCache)set('runChecks',null)}
+ const forgetRun=()=>{bookState={};if(!protectCache){set('runChecks',null);set('sharedPrep',null)}}
  const invalidate=()=>{
-   if(bookState.choices?.size)bookState.poolReset=true
+   if(bookState.choices?.size||get('sharedPrep',null)?.pairs?.length){
+     bookState.poolReset=true
+     if(!protectCache)set('sharedPrep',{reset:true})
+   }
    bookState.choices?.clear()
    delete bookState.exportMenu
  }
@@ -5754,8 +6054,10 @@ function makePlanner({root,t,title,dialog,notify,get,set,send,back,importPresets
    const slot=document.createElement('div');slot.className='wf-shell'
    strip.after(slot)
    const stamp=plateKeys(s).join('|')
-   if(bookState.stamp&&bookState.stamp!==stamp)bookState={mode:bookState.mode}
+   if(bookState.stamp&&bookState.stamp!==stamp)bookState={mode:bookState.mode,poolReset:bookState.poolReset}
    bookState.stamp=stamp
+   bookState.readPrep=()=>protectCache?null:get('sharedPrep',null)
+   bookState.writePrep=v=>!protectCache&&set('sharedPrep',v)
    bookState.plateFiles=plateFiles
    bookState.writeChecks=v=>!protectCache&&set('runChecks',v)
    bookState.readChecks=()=>get('runChecks',null)
@@ -6152,6 +6454,7 @@ function guide(){
   const items=[
     [t('实验工作站','Experiment workflow'),t('先选板型和条件，选孔并填入。编排步骤时可点击添加、拖动排序，也可用上下箭头调整。按组步骤跟随布板，固定孔变更后需复核。实验清单可打印、导出 HTML 或 CSV，完整设计 JSON 可重新编辑。快捷计算独立使用。','Assign groups to wells. Add steps, then drag or use arrows to reorder. Groups follow the layout. Recheck fixed wells after changes. Print or export HTML and CSV. Save JSON to edit later. Quick tools are standalone.')],
     [t('实验清单','Run sheet'),t('多板实验可在总览选板、按时间查看或点板名看单板。时间点可填 30 min、48 h 或 Day 2。只在参数兼容时提供跨板合并。确认同批后，在清单内导出。','Select plates, review the timeline or tap a plate tab for its own sheet. Use times like 30 min, 48 h or Day 2. Shared preparation appears only for compatible batches. Export inside Run sheet after confirmation.')],
+    [t('实验台模式','Bench mode'),t('从清单进入，按管配液、按板勾选。完成后展开下一项，退出再进入可继续。合并设置保存在本机，改动设计或选板后需重新确认。导出前可展开「设计检查」核对问题。','Open from the run sheet. Check off each shared tube and each plate step. Reopen to resume. This browser remembers confirmed batches until the design or plate selection changes. Expand Design check to review issues before export.')],
     [t('编辑与进度','Edits and progress'),t('点清单行的「编辑」跳到原步骤。开启「记录进度」后，完成勾选保存在此浏览器，复制步骤不带进度。新建或导入设计会清除勾选。','Edit a row to open its original step. Track progress saves checks in this browser. Copies start unchecked. New and imported designs clear the checks.')],
     [t('保存与导出','Save and export'),t('「保存设计」下载全部板的 JSON，不含完成勾选。「导出」沿用清单的板、视图与合并设置。实验操作版只列主方案，完整记录版保留逐步明细和备选方案。','Save design downloads JSON for all plates without checks. Export uses the current selection, view and shared batches. Bench sheet uses primary transfers. Full report keeps step details and alternatives.')],
     [t('多块孔板','Multiple plates'),t('用「添加孔板」混用不同规格，或用「复制板」复用布局。点板名切换。在「导出」下载全部孔板清单与逐孔数据。','Add plates of any supported format, or duplicate a layout. Select a plate by name. Export the full set of run sheets or well data from Export.')],
