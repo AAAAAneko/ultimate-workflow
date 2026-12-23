@@ -25,11 +25,14 @@ Plan a plate and build a run sheet for the wells you actually use. A workflow ca
 
 - **Add plate** creates a separate 6-, 24-, 48- or 96-well plate in this experiment. For example, add two 96-well plates to a 6-well source plate. Name them by purpose or time point. Select a tab to switch plates and use **Manage** to rename or remove one. The empty first plate has a format selector.
 - **Duplicate** copies the layout, densities and sample to a new plate of the same format. Include the workflow if needed. The copy has independent steps. Links inside it point to the copied steps. Links to other plates keep their original source. A plate in use as a source cannot be removed until unlinked.
-- **Copy to another plate** keeps the source intact. Open **Batch actions** and tick steps in the workflow or use **Select all**. Drag any checked step to another plate to append the selection in source order. An unchecked step copies on its own. For a specific insertion point, choose **Copy to another plate** and review the destination. Historical snapshots stay on their original plate.
+- **Copy to another plate** keeps the source intact. Open **Batch actions** and tick steps in the workflow or use **Select all**. Drag any checked step to another plate to append the selection in source order. An unchecked step copies on its own. For several destinations, choose **Copy to another plate**. Set the insertion point together or per plate. Review possible duplicates on overlapping wells before copying. A failed validation leaves all destinations unchanged. Historical snapshots stay on their original plate.
 - **Undo** in the confirmation reverses the whole copy. You can also use **Undo** at the top of the current tab before reloading. A new edit dismisses the copy shortcut.
 - **Plate navigation** shows a draggable scrollbar and left/right buttons only when the tabs overflow. You can also swipe or scroll horizontally. When the scrollbar has focus, Home and End reach the first and last plate.
 - Each copy has its own parameters and time label. The destination keeps its layout, recorded densities, sample and existing steps. Counts and volumes are recalculated for the assigned wells. Check volume settings when plate formats differ. Choose new fixed wells if the original positions cannot be used. Missing groups can be mapped in the dialog or assigned afterward. Cell-source links are rebuilt only within the copied set. If a source is omitted, reselect it and check the concentration. Recovered counts are left blank.
 - Each plate keeps its own wells, cell line, passage, medium and ordered steps. The project, date, notes and group definitions are shared. To change a condition for just one plate, duplicate the group and assign that copy to those wells.
+- **Top up by group** uses an optional final culture volume from each condition. A seeding step can override it for that plate. Clear the override to inherit the shared value. Names are never parsed for volumes. The well CSV lists condition defaults. The run sheet lists the applied targets.
+- Enter a common suspension volume and check each group’s final volume. Suspension extras apply per density batch. Only sample wells receive top-ups. Check for separate medium additions in older workflows before switching modes.
+- When pooling compatible seeding steps, check one list of tubes and a top-up table by group. Identical allocations share a row. Mark each plate after dispensing and topping up. The bench export shows pooled preparations once. Single-plate details retain the allocations.
 - Groups and densities are independent. Select wells and choose **Set density** to record cells per well, even without a group. Zero denotes a medium-only blank. A missing value is unknown. The density view colors the same value identically across conditions. Tap a density badge to select all wells with that value.
 - **Set group** changes the assignment only. Under **Clear…**, choose **Clear groups only**, **Clear densities only** or both. Removing a group preserves its recorded densities on every plate. Old assignments are kept on import. To remove an unwanted Control label from an old design, select those wells and clear groups only.
 - When densities are recorded, new **Cell seeding** steps default to **With density**. Each distinct value gets one batch and its own extra allowance. Grouped wells without densities are listed as excluded. Choose **All used** to require a density for every used well when seeding from the map. Existing steps retain their selection. To switch a manual step, choose **Seeding density source → Use recorded well densities**.
@@ -84,7 +87,7 @@ Plan a plate and build a run sheet for the wells you actually use. A workflow ca
 
 Save **Save design** before changing devices or updating a local copy. Use **More → Import design / presets** to reopen the design. Keep an original backup. Download the reagent library and personal presets separately for reuse. HTML, CSV and PDF are reports for reading.
 
-The site reads unversioned designs and `WellMix-Design` versions 2–4. Density-only wells or the **With density** scope require v4. The site writes v2 or v3 when the design remains compatible. Open v3 and v4 in this web release. Mac app 1.0.0 reads through v2. Website and Mac storage are separate. Unsupported versions and steps stop the import before replacing the current design.
+The site reads unversioned designs and `WellMix-Design` versions 2–5. Per-condition volumes, grouped top-ups and step overrides use v5. Earlier layouts retain their compatible version (v2–v4). Open v3–v5 on the web. Mac app 1.0.0 reads through v2. Website and Mac storage are separate. Unsupported versions and steps stop the import before replacing the current design.
 
 For contributors adding a new antibody or assay, keep existing IDs stable. Give new optional fields safe defaults. For structural changes, increment the schema and add a migration. Test old designs by importing, exporting and reopening them. Compare well assignments, recipe references and preparation totals.
 
@@ -101,7 +104,7 @@ Choose **Sample and medium** for the current plate. Record the cell line and pas
 ## Calculation notes
 
 - Only wells in the selected scope count. Each step has its own extra allowance and pipette minimum. For a cell suspension, stock volume in µL equals cells per well × batch wells × 1,000 ÷ measured cells/mL. Top-up volume equals final volume minus suspension dose.
-- Liquid volume follows the order of steps on each well. Medium and gel remain separate. If selected wells have different or unknown liquid volumes, split them or enter a measured starting volume for an addition. A question mark means no volume can be inferred.
+- Liquid volume follows the order of steps on each well. Medium and gel remain separate. For **alamarBlue** additions, follow earlier steps to group wells by starting volume. The table shows the amount per well, pipetting deviation and final volume. Extra wells apply to each distinct volume. If a volume is unknown, check the listed positions or use separate steps with measured volumes. Drug additions still need one starting volume per step.
 - **Drug treatment** supports full replacement and addition to existing drug-free medium. For an addition, fresh volume equals final minus existing volume. The fresh solution concentration is final concentration × final volume ÷ fresh volume. Use a separate step for each recipe.
 - **alamarBlue** distinguishes percentage relative to existing medium from percentage of final volume. **IF antibodies** and **Phalloidin** keep DAPI separate. Use **Quick tools** for stand-alone calculations, including IF by final volume.
 - **DharmaFECT** and **LunaGel** offer editable manufacturer examples for 6 and 96 wells only. Click **Load example** to use them. A dose, cell count, exposure setting or stiffness is never inferred from a cell type. Other plate formats use manual inputs.
@@ -153,9 +156,16 @@ Manufacturer examples were transcribed from the Dharmacon *DharmaFECT siRNA tran
 5. 新增「细胞接种」步骤时，如已记录密度，默认选择「已填密度」。每种密度分别配液、分别加预留。已分组但没有密度的孔会列为未计入。按孔位计算时，改选「全部已用孔」会要求补齐所有已用孔的密度。旧步骤保留原设置，可在「接种密度来源」切换为「按孔位记录分批计算」。后续处理按「已分组孔」执行时不会纳入未分组孔，必要时可选「已填密度」或「指定孔位」。
 6. 「导出」可下载全部板的图文清单、步骤 CSV 和逐孔 CSV。逐孔表保留板编号、板名、规格、孔位和布局中记录的密度，空值与 0 分开。手填覆盖值见步骤清单。6 + 96 + 96 孔板会得到 198 行数据和一行表头。整套清单的上游步骤只列一次，单板清单附上关联的来源步骤。
 
+**按组补液与后续检测**
+
+- 在「孔板布局」编辑实验条件，选填「培养终体积」。同一条件的默认值由各板共用。条件名称只作标签，旧设计不会根据名称推算体积。
+- 在「细胞接种」选「悬液后按组补液」，填写统一的每孔悬液量。每组终体积可在当前步骤单独修改，清空后沿用条件默认值。按密度配悬液时每批另加预留，补液仅计实际实验孔。旧流程请核对原有补液步骤。逐孔 CSV 列出条件默认值，实际采用的数值见步骤清单。
+- 对兼容的接种步骤启用跨板合并后，相同分装记录合并显示，补液表按各板实际孔位列出。按管完成配液，再按板核对分装和补液。实验操作版只列一次合并配液，单板详情保留本板分配量。
+- alamarBlue 补加模式选「跟随前序步骤」，各孔按已知液量分行，表中列出加样量、移液偏差与终体积。预留按每种液量分别计算。已有液量未知时，核对提示中的孔位，或按实测值分步填写。
+
 **复制到已有孔板**
 
-在「当前流程 → 批量操作」勾选步骤或点「全选」，把任一已勾选步骤拖到目标板，就能按原顺序整批追加。拖动未勾选的步骤只复制该步。点「复制到其他板」可以核对选择、指定目标板和插入位置。旧版只读记录保留在原板。
+在「当前流程 → 批量操作」勾选步骤或点「全选」，把任一已勾选步骤拖到目标板，就能按原顺序整批追加。拖动未勾选的步骤只复制该步。点「复制到其他板」可同时选择多块目标板，统一设置插入位置或逐板调整。相同操作覆盖同一批孔时，请核对重复提示。任一目标板未通过校验时，所有板都保留原状。旧版只读记录保留在原板。
 
 点击复制提示中的「撤销」可以一次撤回整批复制。提示消失后，可在原标签页顶部使用「撤销」。新的编辑会关闭复制提示，刷新页面会清空撤销历史。
 
@@ -215,7 +225,7 @@ Manufacturer examples were transcribed from the Dharmacon *DharmaFECT siRNA tran
 
 需要继续编辑时，保存「保存设计」下载的 JSON，之后用「更多 → 导入设计 / 预设」打开，保留一份原文件。换设备时另行导出试剂库和个人预设。HTML、CSV 和 PDF 用于查阅。
 
-网页可导入无版本号的旧设计和 `WellMix-Design` v2、v3、v4。只填密度未分组的孔或「已填密度」范围会使用 v4。兼容旧版的设计仍按 v2 或 v3 保存。Mac App 1.0.0 最高支持 v2，v3 和 v4 请用新版网页打开。网页与 App 独立保存。遇到未知版本或步骤时，网站会在替换草稿前停止导入。
+网页可导入无版本号的旧设计和 `WellMix-Design` v2 至 v5。条件默认终体积、按组补液或步骤体积覆盖会使用 v5。未用到这些功能的设计仍按兼容版本 v2、v3 或 v4 保存。Mac App 1.0.0 最高支持 v2，v3 至 v5 请用新版网页打开。网页与 App 独立保存。遇到未知版本或步骤时，网站会在替换草稿前停止导入。
 
 ### 样本信息与试剂库
 
