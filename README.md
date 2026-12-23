@@ -59,7 +59,8 @@ Plan a plate and build a run sheet for the wells you actually use. A workflow ca
 
 ## Reading the plate and run sheet
 
-- Select **Volume** or **Both** in Plate layout. **Both** puts the recorded density in cells/well above the expected liquid volume in µL. **Auto** shows the end of the initial seeding and medium steps, or the first available operation when these are absent. Choose a step to see the expected volume at that point. A dash marks an unknown value. The view uses planned volumes and excludes gel.
+- In **Volume** or **Both**, **Culture target** shows each condition’s final volume before steps exist. New seeding steps use **Top up by group** when selected wells have targets. Existing steps keep their settings. **After step** shows expected liquid volume at the selected step. Without targets, existing workflows open on the step view. A dash means unset or unknown, never zero.
+- Dashed amber rings identify missing or different volumes at the end of seeding and initial top-ups. Expand the check to locate wells and review the relevant step. Intentional step overrides appear separately. Intermediate doses and subsequent assays are excluded from this comparison. **Both** shows density above the selected volume in µL.
 - Bench mode and completion checkboxes check the shared tubes and previous steps that affect the same wells on the same plate. If something is unchecked, go back or confirm just this step. Previous tasks stay unchecked. Reviewing a completed task leaves it checked. Use **Undo completion** to change its status.
 
 - The blue tab identifies the active plate. Selected wells have a violet outline and a corner marker. Assignment colours stay as entered. **Zoom** enlarges a 48- or 96-well layout. **Fit** returns to the overview.
@@ -187,7 +188,8 @@ Manufacturer examples were transcribed from the Dharmacon *DharmaFECT siRNA tran
 
 ### 孔板和清单阅读
 
-- 在孔板布局切换「体积」或「密度 + 体积」。组合视图上行显示布局中记录的接种密度，下行显示该步结束后预计的液量（µL）。默认取开头连续接种、补液后的结果，没有这些步骤时显示第一项可选操作。下拉框可改看其他步骤。未知值显示「—」。体积按计划逐孔计算，凝胶单独记录。
+- 「体积」和「密度 + 体积」优先显示实验条件中的「培养目标」，布板时即可查看。已有流程没填目标时，默认显示「步骤后液量」。选择具体步骤可查看预计每孔液量。组合视图上行是密度，下行是体积（µL）。「—」表示未设置或无法计算。
+- 新增接种步骤时，范围中有条件目标就默认选「悬液后按组补液」。旧步骤保留原方式。橙色虚线圈标出种板及初始补液完成后与目标不同或待核对的孔，展开提示可跳到对应步骤。本步单独设定的终体积会另列。分装中途及后续检测不参与种板体积核对。
 - 在实验台模式或清单中勾选完成时，系统检查相关合并管和同一块板上涉及相同孔位的前序操作。如有遗漏，可返回核对，或仅确认当前步骤。前序步骤保持原状态。查看已完成的操作不会重复勾选，可用「撤销完成」修改记录。
 
 - 蓝色标签标出当前板，选中孔位有紫色外圈和角标。实验分组沿用原来的颜色。48 孔和 96 孔布局可点「放大」查看大号孔位，点「还原」返回全板。
